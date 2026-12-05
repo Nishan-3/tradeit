@@ -6,7 +6,7 @@
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
     "target": "ES2022",
-    "types": ["node"],
+    "types": ["node","multer"],
 
     "sourceMap": true,
     "strict": true,

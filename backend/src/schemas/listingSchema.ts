@@ -21,7 +21,16 @@ export type CreateListingInput = z.infer<
   typeof createListingSchema
 >;
 
-export const updateListingSchema = createListingSchema.partial().refine((data)=> Object.keys(data).length >0,{
-  message:"At least one field is required"});
+export const updateListingSchema = z
+  .object({
+    ...createListingSchema.shape,
+    description: createListingSchema.shape.description.nullable(),
+    price: createListingSchema.shape.price.nullable()
+  })
+  .partial()
+  .refine(
+    (data) => Object.keys(data).length > 0,
+    { message: "At least one field is required" }
+  );
 
 export type UpdateListingInput = z.infer<typeof updateListingSchema>;

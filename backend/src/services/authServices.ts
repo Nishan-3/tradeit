@@ -47,28 +47,32 @@ export async function registerUser(input:registerInput){
 
 }
 
-export async function loginUser(input:loginInput){
-    const result = await pool.query(
-        `SELECT id,email,password_hash
-        FROM users
-        WHERE email=$1`,
-        [input.email]
-    );
-    const user=result.rows[0]
+export async function loginUser(input: loginInput) {
+  const result = await pool.query(
+    `SELECT id, email, password_hash
+     FROM users
+     WHERE email = $1`,
+    [input.email]
+  );
 
-    if(!user){
-        return null
-    }
+  const user = result.rows[0];
 
-    const isValid = argon2.verify(user.password_hash,user.email)
+  if (!user) {
+    return null;
+  }
 
-    if (!isValid) {
-        return null;
-      }
-    
-      return {
-        id: user.id,
-        email: user.email
-      };
-    
+  // Verify the submitted password against the stored hash
+  const isValid = await argon2.verify(
+    user.password_hash,
+    input.password
+  );
+
+  if (!isValid) {
+    return null;
+  }
+
+  return {
+    id: user.id,
+    email: user.email
+  };
 }

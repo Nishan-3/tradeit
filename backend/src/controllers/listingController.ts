@@ -1,10 +1,11 @@
 import type { Request, Response } from "express";
-import { getAllListings ,createListing,getListingById,updateListing} from "../services/listingService.js";
+import { getAllListings ,createListing,getListingById,updateListing,deleteListing} from "../services/listingService.js";
 import { createListingSchema,updateListingSchema} from "../schemas/listingSchema.js";
+import { getOwnListings, InvalidListingUpdateError } from "../services/listingService.js";
 import { success, z} from "zod";
 
 const idSchema = z.uuid();
-
+// the controller responsible for showing all listings
 export const getAllListingsController = async(req:Request,res:Response) =>{
     
 try{
@@ -26,7 +27,22 @@ try{
         
     
 }
+export async function getOwnListingsController(req: Request, res: Response) {
+  const ownerId = req.authUserId;
+  if (!ownerId) {
+    return res.status(401).json({ success: false, message: "Authentication required" });
+  }
 
+  try {
+    const listings = await getOwnListings(ownerId);
+    return res.status(200).json({ success: true, count: listings.length, listings });
+  } catch (error) {
+    console.error("Failed to fetch own listings:", error);
+    return res.status(500).json({ success: false, message: "Unable to fetch your listings" });
+  }
+}
+
+// the controller responsible for creating the listings
 export const createListingController = async(req:Request,res:Response) =>{
     try{
         const result = createListingSchema.safeParse(req.body)
@@ -61,7 +77,7 @@ export const createListingController = async(req:Request,res:Response) =>{
     }
 
 }
-
+//this is for the listings by id or individual one 
 export const getListingByIdController = async(req:Request,res:Response) =>{
     // this tells weather our id is valid or not 
     try{
@@ -94,6 +110,8 @@ export const getListingByIdController = async(req:Request,res:Response) =>{
     }
 
 }
+
+//// the controller responsible for updating the listings 
 export const updateListingController = async(req:Request,res:Response)=>{
     try{
         //validate req.params.id
@@ -119,20 +137,95 @@ const id = resultID.data
 
     //get owner id 
 
-    const ownderID = req.authUserId;
-    if(!ownderID){
+    const ownderId = req.authUserId;
+    if(!ownderId){
         return res.status(401).json({
-            message:'Ownder ID not found'
+            message:'Authentication Required'
         })
     }
-    const updateListingsFunc = await updateListing(id,ownderID,validatedData)
+    const updatedListings = await updateListing(id,ownderId,validatedData)
 
+    if(!updatedListings){
+        return res.status(404).json({
+            message:'Listing Not Found'
+        })
+    }
 
+    return res.status(200).json({
+        success:true,
+        message:'Updated Successfully',
+        listing:updatedListings
+    })
     
-}catch(error){
-return res.status(500).json({
+}catch (error) {
+  if (error instanceof InvalidListingUpdateError) {
+    return res.status(400).json({
       success: false,
-      message: "Unable see listing"
-})
+      message: error.message
+    });
+  }
+
+  console.error("Failed to update listing:", error);
+
+  return res.status(500).json({
+    success: false,
+    message: "Unable to update listing"
+  });
 }
 }
+
+// the controller responsible for deletion 
+export const deleteListingController = async (
+  req: Request,
+  res: Response
+) => {
+  try {
+    // 1. Validate listing ID
+    const result = idSchema.safeParse(req.params.id);
+
+    if (!result.success) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid listing ID"
+      });
+    }
+
+    const id = result.data;
+
+    // 2. Check authenticated user
+    const ownerId = req.authUserId;
+
+    if (!ownerId) {
+      return res.status(401).json({
+        success: false,
+        message: "Authentication required"
+      });
+    }
+
+    // 3. Call service
+    const deletedListing = await deleteListing(id, ownerId);
+
+    // 4. Listing doesn't exist, isn't active, or isn't owned
+    if (!deletedListing) {
+      return res.status(404).json({
+        success: false,
+        message: "Listing not found"
+      });
+    }
+
+    // 5. Successful removal
+    return res.status(200).json({
+      success: true,
+      message: "Listing removed successfully",
+      listing: deletedListing
+    });
+
+  } catch (error) {
+    console.error("Failed to remove listing:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to remove listing"
+    });
+  }
+};
