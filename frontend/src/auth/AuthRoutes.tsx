@@ -1,5 +1,6 @@
 import { matchPath, Navigate, Outlet, useLocation } from "react-router";
 import { useAuth } from "./AuthContext";
+import { myExchangesPath, myTradesPath, offersReceivedPath } from "./paths";
 
 import { createListingPath, editListingRoute, listingDetailRoute, listingManagementPath } from "../listings/paths";
 
@@ -9,7 +10,7 @@ export function accountDestination(state: unknown) {
   }
 
   const path = state.returnTo;
-  return path === listingManagementPath || path === createListingPath ||
+  return path === myTradesPath || path === myExchangesPath || path === offersReceivedPath || path === listingManagementPath || path === createListingPath ||
     matchPath(editListingRoute, path) || matchPath(listingDetailRoute, path)
     ? path : "/";
 }

@@ -1,7 +1,7 @@
 import type { Request, Response } from "express";
 import { getAllListings ,createListing,getListingById,updateListing,deleteListing} from "../services/listingService.js";
 import { createListingSchema,updateListingSchema} from "../schemas/listingSchema.js";
-import { getOwnListings, InvalidListingUpdateError } from "../services/listingService.js";
+import { getOwnListings, InvalidListingUpdateError, ReservedListingError } from "../services/listingService.js";
 import { success, z} from "zod";
 
 const idSchema = z.uuid();
@@ -221,6 +221,9 @@ export const deleteListingController = async (
     });
 
   } catch (error) {
+    if (error instanceof ReservedListingError) {
+      return res.status(409).json({ success: false, message: error.message });
+    }
     console.error("Failed to remove listing:", error);
 
     return res.status(500).json({

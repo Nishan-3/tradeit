@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router";
 import { AuthError } from "../api/auth";
 import { useAuth } from "../auth/AuthContext";
 import { listingManagementPath } from "../listings/paths";
+import { myExchangesPath, myTradesPath, offersReceivedPath } from "../auth/paths";
 
 export function AccountActions() {
   const { session, logout, retrySession } = useAuth();
@@ -47,7 +48,10 @@ export function AccountActions() {
 
   return (
     <>
-      <div className="flex items-center gap-3 text-sm font-semibold">
+      <div className="flex flex-wrap items-center gap-3 text-sm font-semibold">
+        <Link to={myTradesPath} className="text-brand hover:underline">My Trades</Link>
+        <Link to={myExchangesPath} className="text-brand hover:underline">My Exchanges</Link>
+        <Link to={offersReceivedPath} className="text-brand hover:underline">Offers Received</Link>
         <Link to={listingManagementPath} className="text-brand hover:underline">My listings</Link>
         <button
           type="button"

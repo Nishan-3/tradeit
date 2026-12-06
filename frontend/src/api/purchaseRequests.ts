@@ -50,3 +50,43 @@ export async function createPurchaseRequest(listingId: string, offeredPrice: num
     failure?.errors?.fieldErrors?.offeredPrice?.join(" "),
   );
 }
+
+export interface IncomingOffer {
+  id: string;
+  listing_id: string;
+  listing_title: string;
+  buyer_display_name: string;
+  offered_price: string;
+  status: "PENDING" | "ACCEPTED" | "REJECTED" | "CANCELLED" | "COMPLETED";
+  created_at: string;
+  updated_at: string;
+}
+
+export type OfferDecision = "accept" | "reject";
+
+async function requestSellerOffers<T>(path: string, method: "GET" | "PATCH", signal?: AbortSignal) {
+  const response = await fetch(`/api/purchase-requests/${path}`, {
+    method,
+    credentials: "include",
+    signal,
+  });
+  const data: (T & { success: true }) | PurchaseRequestFailure | null = await response.json().catch(() => null);
+  if (response.ok && data?.success === true) return data;
+
+  const message = response.status === 401
+    ? "Your session expired. Log in to manage your offers."
+    : data?.success === false ? data.message : undefined;
+  throw new PurchaseRequestError(message ?? "Couldn’t complete the request. Please try again.", response.status);
+}
+
+export async function getIncomingOffers(signal?: AbortSignal) {
+  const data = await requestSellerOffers<{ purchaseRequests: IncomingOffer[] }>("incoming", "GET", signal);
+  return data.purchaseRequests;
+}
+
+export async function decideOffer(id: string, decision: OfferDecision) {
+  const data = await requestSellerOffers<{
+    purchaseRequest: Pick<IncomingOffer, "id" | "status" | "updated_at">;
+  }>(`${id}/${decision}`, "PATCH");
+  return data.purchaseRequest;
+}

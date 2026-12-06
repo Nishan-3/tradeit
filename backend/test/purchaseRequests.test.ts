@@ -11,18 +11,23 @@ import { createSession } from "../src/services/sessionService.js";
 
 const buyerId = randomUUID();
 const ownerId = randomUUID();
+const otherBuyerId = randomUUID();
 const listingIds: string[] = [];
 let cookie: string;
+let sellerCookie: string;
+let otherBuyerCookie: string;
 let endpoint: string;
 let server: ReturnType<ReturnType<typeof express>["listen"]> | undefined;
 
 before(async () => {
   await pool.query(
-    "INSERT INTO users (id, email, password_hash) VALUES ($1, $2, 'test'), ($3, $4, 'test')",
-    [buyerId, `${buyerId}@example.test`, ownerId, `${ownerId}@example.test`]
+    "INSERT INTO users (id, email, password_hash) VALUES ($1, $2, 'test'), ($3, $4, 'test'), ($5, $6, 'test')",
+    [buyerId, `${buyerId}@example.test`, ownerId, `${ownerId}@example.test`, otherBuyerId, `${otherBuyerId}@example.test`]
   );
-  const session = await createSession(buyerId);
-  cookie = `tradeit_session=${session.token}`;
+  await pool.query("INSERT INTO profiles (user_id, display_name) VALUES ($1, 'Test Buyer')", [buyerId]);
+  [cookie, sellerCookie, otherBuyerCookie] = await Promise.all(
+    [buyerId, ownerId, otherBuyerId].map(async (id) => `tradeit_session=${(await createSession(id)).token}`)
+  );
 
   const app = express();
   app.use(express.json());
@@ -48,7 +53,8 @@ after(async () => {
     );
     await pool.query("DELETE FROM purchase_requests WHERE listing_id = ANY($1::uuid[])", [listingIds]);
     await pool.query("DELETE FROM listings WHERE id = ANY($1::uuid[])", [listingIds]);
-    await pool.query("DELETE FROM users WHERE id = ANY($1::uuid[])", [[buyerId, ownerId]]);
+    await pool.query("DELETE FROM profiles WHERE user_id = $1", [buyerId]);
+    await pool.query("DELETE FROM users WHERE id = ANY($1::uuid[])", [[buyerId, ownerId, otherBuyerId]]);
   } finally {
     await pool.end();
   }
@@ -183,4 +189,149 @@ test("waits for a concurrent reservation and rejects it even if listing status s
   await expectStatus(await post({ listingId, offeredPrice: 10 }), 409);
   const { rowCount } = await pool.query("SELECT id FROM purchase_requests WHERE listing_id = $1", [listingId]);
   assert.equal(rowCount, 0);
+});
+
+function incoming(sessionCookie = sellerCookie) {
+  return fetch(`${endpoint}/incoming`, { headers: { Cookie: sessionCookie } });
+}
+
+function decide(id: string, decision: "accept" | "reject", sessionCookie = sellerCookie) {
+  return fetch(`${endpoint}/${id}/${decision}`, {
+    method: "PATCH",
+    headers: { Cookie: sessionCookie }
+  });
+}
+
+async function offer(listingId: string, sessionCookie = cookie) {
+  const { purchaseRequest } = await expectStatus(await post({ listingId, offeredPrice: 19.95 }, sessionCookie), 201);
+  return purchaseRequest.id as string;
+}
+
+async function exchangesFor(listingId: string) {
+  const { rows } = await pool.query(
+    `SELECT es.id, es.purchase_request_id, es.status, lr.listing_id
+     FROM exchange_sessions es
+     JOIN purchase_requests pr ON pr.id = es.purchase_request_id
+     LEFT JOIN listing_reservations lr ON lr.session_id = es.id
+     WHERE pr.listing_id = $1`,
+    [listingId]
+  );
+  return rows;
+}
+
+test("lists only the seller's incoming offers newest first with buyer display names and no private fields", async () => {
+  const listingId = await listing();
+  const oldest = await offer(listingId);
+  const newest = await offer(listingId, otherBuyerCookie);
+  const unrelated = await offer(await listing({ owner: otherBuyerId }));
+  await pool.query("UPDATE purchase_requests SET created_at = now() - interval '1 day' WHERE id = $1", [oldest]);
+
+  await expectStatus(await incoming(""), 401);
+  const buyerView = await expectStatus(await incoming(cookie), 200);
+  assert.deepEqual(buyerView.purchaseRequests, []);
+  const { purchaseRequests } = await expectStatus(await incoming(), 200);
+  assert.equal(purchaseRequests.some((item: { id: string }) => item.id === unrelated), false);
+  const listingOffers = purchaseRequests.filter((item: { listing_id: string }) => item.listing_id === listingId);
+  assert.deepEqual(listingOffers.map((item: { id: string }) => item.id), [newest, oldest]);
+  assert.deepEqual(Object.keys(listingOffers[1]).sort(), [
+    "buyer_display_name", "created_at", "id", "listing_id", "listing_title", "offered_price", "status", "updated_at"
+  ]);
+  assert.equal(listingOffers[1].buyer_display_name, "Test Buyer");
+  assert.equal(listingOffers[1].listing_title, "Test listing");
+  assert.equal(listingOffers[1].offered_price, "19.95");
+  assert.equal(listingOffers[1].status, "PENDING");
+});
+
+test("requires authentication, a valid ID, and listing ownership for both decisions", async () => {
+  const listingId = await listing();
+  const id = await offer(listingId);
+  for (const decision of ["accept", "reject"] as const) {
+    await expectStatus(await decide(id, decision, ""), 401);
+    await expectStatus(await decide("invalid", decision), 400);
+    await expectStatus(await decide(randomUUID(), decision), 404);
+    await expectStatus(await decide(id, decision, cookie), 403);
+    await expectStatus(await decide(id, decision, otherBuyerCookie), 403);
+  }
+  assert.deepEqual(await exchangesFor(listingId), []);
+  const { rows: [request] } = await pool.query("SELECT status FROM purchase_requests WHERE id = $1", [id]);
+  assert.equal(request.status, "PENDING");
+});
+
+test("accepts an offer, reserves its listing, and rejects competing pending offers", async () => {
+  const listingId = await listing({ type: "BOTH" });
+  const accepted = await offer(listingId);
+  const competing = await offer(listingId, otherBuyerCookie);
+  const unrelated = await offer(await listing());
+  const { purchaseRequest, exchangeSessionId } = await expectStatus(await decide(accepted, "accept"), 200);
+
+  assert.equal(purchaseRequest.id, accepted);
+  assert.equal(purchaseRequest.status, "ACCEPTED");
+  assert.deepEqual(await exchangesFor(listingId), [{
+    id: exchangeSessionId, purchase_request_id: accepted, status: "IN_PROGRESS", listing_id: listingId
+  }]);
+  const { purchaseRequests } = await expectStatus(await incoming(), 200);
+  for (const [id, status] of [[accepted, "ACCEPTED"], [competing, "REJECTED"], [unrelated, "PENDING"]]) {
+    assert.equal(purchaseRequests.find((item: { id: string }) => item.id === id).status, status);
+  }
+  const { rows: [storedListing] } = await pool.query("SELECT status FROM listings WHERE id = $1", [listingId]);
+  assert.equal(storedListing.status, "ACTIVE");
+  await expectStatus(await decide(accepted, "accept"), 409);
+  await expectStatus(await decide(accepted, "reject"), 409);
+  await expectStatus(await post({ listingId, offeredPrice: 20 }), 409);
+  assert.equal((await exchangesFor(listingId)).length, 1);
+});
+
+test("rejects an offer without creating an exchange or affecting a competing offer", async () => {
+  const listingId = await listing();
+  const id = await offer(listingId);
+  const competing = await offer(listingId, otherBuyerCookie);
+  const body = await expectStatus(await decide(id, "reject"), 200);
+  assert.equal(body.purchaseRequest.status, "REJECTED");
+  assert.equal(body.exchangeSessionId, undefined);
+  await expectStatus(await decide(id, "reject"), 409);
+  await expectStatus(await decide(id, "accept"), 409);
+  assert.deepEqual(await exchangesFor(listingId), []);
+  const { rowCount } = await pool.query("SELECT 1 FROM listing_reservations WHERE listing_id = $1", [listingId]);
+  assert.equal(rowCount, 0);
+  const { rows: [request] } = await pool.query("SELECT status FROM purchase_requests WHERE id = $1", [competing]);
+  assert.equal(request.status, "PENDING");
+  await offer(listingId);
+});
+
+test("cannot accept on an inactive, trade-only, or already reserved listing", async () => {
+  const inactive = await listing();
+  const inactiveOffer = await offer(inactive);
+  await pool.query("UPDATE listings SET status = 'REMOVED' WHERE id = $1", [inactive]);
+  await expectStatus(await decide(inactiveOffer, "accept"), 409);
+
+  const tradeOnly = await listing();
+  const tradeOffer = await offer(tradeOnly);
+  await pool.query("UPDATE listings SET listing_type = 'TRADE', price = NULL WHERE id = $1", [tradeOnly]);
+  await expectStatus(await decide(tradeOffer, "accept"), 409);
+
+  const reserved = await listing();
+  const reservedOffer = await offer(reserved);
+  const otherOffer = await offer(await listing());
+  const { rows: [exchange] } = await pool.query(
+    "INSERT INTO exchange_sessions (purchase_request_id, status) VALUES ($1, 'IN_PROGRESS') RETURNING id",
+    [otherOffer]
+  );
+  await pool.query("INSERT INTO listing_reservations (listing_id, session_id) VALUES ($1, $2)", [reserved, exchange.id]);
+  await expectStatus(await decide(reservedOffer, "accept"), 409);
+  assert.deepEqual(await exchangesFor(reserved), []);
+});
+
+test("concurrent acceptances create exactly one exchange and reservation", async () => {
+  const listingId = await listing();
+  const first = await offer(listingId);
+  const second = await offer(listingId, otherBuyerCookie);
+  const responses = await Promise.all([decide(first, "accept"), decide(second, "accept")]);
+  assert.deepEqual(responses.map((response) => response.status).sort(), [200, 409]);
+  const [firstBody, secondBody] = await Promise.all(responses.map((response) => response.json()));
+  const winner = responses[0]!.ok ? firstBody : secondBody;
+  const { rows } = await pool.query("SELECT status FROM purchase_requests WHERE listing_id = $1 ORDER BY status", [listingId]);
+  assert.deepEqual(rows.map((row) => row.status), ["ACCEPTED", "REJECTED"]);
+  assert.deepEqual(await exchangesFor(listingId), [{
+    id: winner.exchangeSessionId, purchase_request_id: winner.purchaseRequest.id, status: "IN_PROGRESS", listing_id: listingId
+  }]);
 });

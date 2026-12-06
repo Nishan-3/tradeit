@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router";
 import type { ListingDetail as ListingDetailData } from "../../types/listing";
 import { fetchListing, ListingError } from "../api/listings";
 import { ListingPhoto } from "../components/ListingPhoto";
+import { ListingTradeOffer } from "../components/ListingTradeOffer";
 import { ListingOffer } from "../components/ListingOffer";
 
 const currency = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
@@ -61,6 +62,7 @@ function ListingDetail({ id }: { id: string }) {
         </p>
         <p className="mt-4 whitespace-pre-wrap">{description?.trim() || "No description provided."}</p>
         <ListingOffer listing={state.listing} />
+        <ListingTradeOffer listing={state.listing} />
       </div>
       {images.length > 0 ? (
         <ul aria-label="Listing photos" className="grid min-w-0 grid-cols-2 gap-3">

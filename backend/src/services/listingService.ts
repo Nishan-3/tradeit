@@ -1,6 +1,8 @@
 import {pool} from '../config/db.js';
 import type { CreateListingInput,UpdateListingInput,updateListingSchema } from '../schemas/listingSchema.js';
 
+export class ReservedListingError extends Error {}
+
 export class InvalidListingUpdateError extends Error {
   constructor(message: string) {
     super(message);
@@ -29,16 +31,19 @@ export async function getAllListings() {
     return result.rows
 
 }
-export async function getOwnListings(ownerId: string) {
+export async function getOwnListings(ownerId: string, tradeEligible = false) {
   const result = await pool.query(
     `SELECT listing.id, listing.title, listing.description, listing.price,
             listing.listing_type, listing.status, listing.created_at, ${listingImages}
      FROM listings AS listing
      LEFT JOIN listing_images AS image ON image.listing_id = listing.id
      WHERE listing.owner_id = $1 AND listing.status = 'ACTIVE'
+       AND (NOT $2 OR (listing.listing_type IN ('TRADE', 'BOTH') AND NOT EXISTS (
+         SELECT 1 FROM listing_reservations WHERE listing_id = listing.id
+       )))
      GROUP BY listing.id
      ORDER BY listing.created_at DESC, listing.id DESC`,
-    [ownerId]
+    [ownerId, tradeEligible]
   );
 
   return result.rows;
@@ -187,17 +192,37 @@ export async function deleteListing(
   id: string,
   ownerId: string
 ) {
-  const result = await pool.query(
-    `UPDATE listings
-     SET
-       status = 'REMOVED',
-       updated_at = NOW()
-     WHERE id = $1
-       AND owner_id = $2
-       AND status = 'ACTIVE'
-     RETURNING *`,
-    [id, ownerId]
-  );
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN ISOLATION LEVEL READ COMMITTED");
+    const listing = await client.query(
+      `SELECT 1 FROM listings WHERE id = $1 AND owner_id = $2 AND status = 'ACTIVE' FOR UPDATE`,
+      [id, ownerId]
+    );
+    if (!listing.rowCount) {
+      await client.query("COMMIT");
+      return null;
+    }
 
-  return result.rows[0] ?? null;
+    const reservation = await client.query(
+      `SELECT 1 FROM listing_reservations lr
+       WHERE lr.listing_id = $1`,
+      [id]
+    );
+    if (reservation.rowCount) {
+      throw new ReservedListingError("This listing is reserved for an exchange.");
+    }
+
+    const { rows: [removed] } = await client.query(
+      `UPDATE listings SET status = 'REMOVED', updated_at = NOW() WHERE id = $1 RETURNING *`,
+      [id]
+    );
+    await client.query("COMMIT");
+    return removed;
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
 }

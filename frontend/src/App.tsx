@@ -7,8 +7,12 @@ import { AuthPage } from "./pages/AuthPage";
 import { createListingPath, editListingRoute, listingDetailRoute, listingManagementPath } from "./listings/paths";
 import { ListingDetailPage } from "./pages/ListingDetailPage";
 import { ListingEditorPage } from "./pages/ListingEditorPage";
+import { MyTradesPage } from "./pages/MyTradesPage";
+import { MyExchangesPage } from "./pages/MyExchangesPage";
 import { MyListingsPage } from "./pages/MyListingsPage";
 import { MarketplacePage } from "./pages/MarketplacePage";
+import { OffersReceivedPage } from "./pages/OffersReceivedPage";
+import { myExchangesPath, myTradesPath, offersReceivedPath } from "./auth/paths";
 
 export default function App() {
   return (
@@ -23,6 +27,9 @@ export default function App() {
             <Route path="/register" element={<AuthPage mode="register" key="register" />} />
           </Route>
           <Route element={<ProtectedRoute />}>
+            <Route path={myTradesPath} element={<MyTradesPage />} />
+            <Route path={myExchangesPath} element={<MyExchangesPage />} />
+            <Route path={offersReceivedPath} element={<OffersReceivedPage />} />
             <Route path={listingManagementPath} element={<MyListingsPage />} />
             <Route path={createListingPath} element={<ListingEditorPage mode="create" />} />
             <Route path={editListingRoute} element={<ListingEditorPage mode="edit" />} />
