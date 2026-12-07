@@ -69,6 +69,18 @@ For an existing database, check the migration state and apply only
 missing migrations. Startup checks readiness and leaves schema changes
 to the operator. Keep demo seeding out of production.
 
+If startup exits, read the `Startup failed [stage]` line in Render's
+runtime logs. A list of missing readiness markers means the database
+answered the query. Confirm the URL points to the intended database
+and that the runtime role can see the schema. The markers
+`users` and `auth_sessions` come from 000,
+`exchange_confirmations.challenge_used_at` from 002,
+`listings_active_search_idx` from 004, `api_rate_limits` from 005, and
+`conversations` and `messages` from 006. Use the empty-database
+initializer for a confirmed empty database and the ordered migrations
+for an existing one. A PostgreSQL connection diagnostic instead points
+to DNS, network, TLS, authentication, or database availability.
+
 Create a Render **Static Site** with root directory `frontend`, build
 command `npm ci --include=dev && npm run build`, and publish directory
 `dist`. Set `NODE_VERSION=22` and `VITE_REQUIRE_BETA_INVITE=true`.

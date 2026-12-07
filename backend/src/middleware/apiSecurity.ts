@@ -1,3 +1,4 @@
+import { StartupError } from "../config/startupError.js";
 import cors from "cors";
 import type { ErrorRequestHandler, Express, RequestHandler } from "express";
 import multer from "multer";
@@ -8,13 +9,13 @@ const csrfHeader = "X-TradeIt-Request";
 function configuredOrigins(production: boolean) {
   const values = process.env.APP_ORIGINS?.split(",").map((value) => value.trim()).filter(Boolean)
     ?? (production ? [] : ["http://localhost:5173", "http://127.0.0.1:5173"]);
-  if (!values.length) throw new Error("Configure APP_ORIGINS with the frontend origins.");
+  if (!values.length) throw new StartupError("Configure APP_ORIGINS with the frontend origins.");
   return new Set(values.map((value) => {
     let url: URL;
-    try { url = new URL(value); } catch { throw new Error("APP_ORIGINS contains an invalid origin."); }
+    try { url = new URL(value); } catch { throw new StartupError("APP_ORIGINS contains an invalid origin."); }
     if (!["http:", "https:"].includes(url.protocol) || url.username || url.password ||
         url.pathname !== "/" || url.search || url.hash || (production && url.protocol !== "https:")) {
-      throw new Error("APP_ORIGINS must contain exact origins and use HTTPS in production.");
+      throw new StartupError("APP_ORIGINS must contain exact origins and use HTTPS in production.");
     }
     return url.origin;
   }));

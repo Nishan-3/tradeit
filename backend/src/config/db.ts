@@ -1,22 +1,29 @@
 import "dotenv/config";
 import { checkServerIdentity } from "node:tls";
 import pg from "pg";
+import { StartupError } from "./startupError.js";
 
 export function databaseConfig(env: NodeJS.ProcessEnv = process.env): pg.PoolConfig {
   const { NODE_ENV, DATABASE_URL, DB_SSLMODE, DB_TLS_CA, DB_TLS_SERVER_NAME, RENDER } = env;
   const production = NODE_ENV === "production";
   const renderInternal = DB_SSLMODE === "render-internal";
   if (production && env.NODE_TLS_REJECT_UNAUTHORIZED === "0") {
-    throw new Error("Production requires global TLS verification.");
-  }
-  if (production && (!DATABASE_URL || (!renderInternal && DB_SSLMODE !== "verify-full"))) {
-    throw new Error("Production requires DATABASE_URL and a secure DB_SSLMODE.");
+    throw new StartupError("Production requires global TLS verification.");
   }
   if (DB_SSLMODE && !["disable", "verify-full", "render-internal"].includes(DB_SSLMODE)) {
-    throw new Error("Invalid DB_SSLMODE.");
+    throw new StartupError("DB_SSLMODE must be disable, verify-full, or render-internal.");
   }
-  if (renderInternal && (RENDER !== "true" || !DATABASE_URL || DB_TLS_CA || DB_TLS_SERVER_NAME)) {
-    throw new Error("Render internal mode requires Render, DATABASE_URL, and no TLS overrides.");
+  if ((production || renderInternal) && !DATABASE_URL) {
+    throw new StartupError("Set DATABASE_URL for production or Render internal mode.");
+  }
+  if (production && !renderInternal && DB_SSLMODE !== "verify-full") {
+    throw new StartupError("Production DB_SSLMODE must be verify-full or render-internal.");
+  }
+  if (renderInternal && RENDER !== "true") {
+    throw new StartupError("DB_SSLMODE=render-internal requires Render's runtime RENDER=true.");
+  }
+  if (renderInternal && (DB_TLS_CA || DB_TLS_SERVER_NAME)) {
+    throw new StartupError("Unset DB_TLS_CA and DB_TLS_SERVER_NAME in Render internal mode.");
   }
 
   let connectionString: string | undefined;
@@ -25,22 +32,22 @@ export function databaseConfig(env: NodeJS.ProcessEnv = process.env): pg.PoolCon
     try {
       url = new URL(DATABASE_URL);
     } catch {
-      throw new Error("Invalid DATABASE_URL.");
+      throw new StartupError("Invalid DATABASE_URL.");
     }
     if (!["postgres:", "postgresql:"].includes(url.protocol) || !url.hostname ||
         url.pathname.length <= 1 || url.hash) {
-      throw new Error("DATABASE_URL must identify a database.");
+      throw new StartupError("DATABASE_URL must identify a database.");
     }
     const params = [...url.searchParams];
     // Render may copy a URL with sslmode=require. The explicit pool policy wins.
     if (params.length > 0 && !(params.length === 1 && params[0]?.[0] === "sslmode" &&
         ["require", "verify-full"].includes((params[0]?.[1] ?? "")) &&
         (renderInternal || DB_SSLMODE === "verify-full"))) {
-      throw new Error("Unsupported DATABASE_URL parameters.");
+      throw new StartupError("Unsupported DATABASE_URL parameters.");
     }
     if (renderInternal && (!/^dpg-[a-z0-9]+(?:-[a-z0-9]+)*$/.test(url.hostname) ||
         (url.port && url.port !== "5432"))) {
-      throw new Error("Render internal mode requires a private Render PostgreSQL hostname on port 5432.");
+      throw new StartupError("Render internal mode requires a private Render PostgreSQL hostname on port 5432.");
     }
     url.search = "";
     connectionString = url.toString();

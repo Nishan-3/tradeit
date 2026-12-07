@@ -1,18 +1,29 @@
 import "dotenv/config";
-import { createApp } from "./app.js";
-import { pool } from "./config/db.js";
-import { validateStartup, verifyDatabase } from "./config/release.js";
+import { databaseStartupError, StartupError } from "./config/startupError.js";
 
+let closePool: (() => Promise<void>) | undefined;
+let stage = "database configuration";
 try {
+  const { pool } = await import("./config/db.js");
+  closePool = () => pool.end();
+  stage = "release environment";
+  const { validateStartup, verifyDatabase } = await import("./config/release.js");
   const port = validateStartup();
+  stage = "application configuration";
+  const { createApp } = await import("./app.js");
   const app = createApp();
-  if (process.env.NODE_ENV === "production") await verifyDatabase();
+  if (process.env.NODE_ENV === "production") {
+    stage = "database readiness";
+    await verifyDatabase();
+  }
 
+  stage = "HTTP bind";
   const server = app.listen(port, "0.0.0.0", () => console.log(`Server listening on port ${port}`));
   server.requestTimeout = 60_000;
   server.headersTimeout = 15_000;
-  server.on("error", () => {
-    console.error("HTTP server failed");
+  server.on("error", (error: NodeJS.ErrnoException) => {
+    const detail = error.code === "EADDRINUSE" ? "PORT is already in use." : "Could not listen on PORT.";
+    console.error(`Startup failed [HTTP bind]. ${detail}`);
     void pool.end().finally(() => { process.exitCode = 1; });
   });
 
@@ -37,8 +48,11 @@ try {
 
   process.once("SIGTERM", shutdown);
   process.once("SIGINT", shutdown);
-} catch {
-  console.error("Startup failed. Check release environment settings and database readiness.");
-  await pool.end();
+} catch (error) {
+  const detail = error instanceof StartupError ? error.message
+    : stage === "database readiness" ? databaseStartupError(error).message
+      : "Unexpected startup error.";
+  console.error(`Startup failed [${stage}]. ${detail}`);
   process.exitCode = 1;
+  await closePool?.().catch(() => console.error("Database pool cleanup failed."));
 }
