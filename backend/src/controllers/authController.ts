@@ -3,6 +3,7 @@ import { registerSchema ,loginSchema} from "../schemas/authSchema.js";
 import { registerUser,loginUser } from "../services/authServices.js";
 import { createSession, revokeSession, sessionTokenFromCookie} from "../services/sessionService.js";
 import { DatabaseError } from "pg";
+import { betaInviteValid } from "../config/release.js";
 
 
 function sessionCookieOptions(): CookieOptions {
@@ -16,6 +17,9 @@ export async function registerController(req:Request,res:Response){
             success:false,
             error:parsed.error.flatten()
         })
+    }
+    if (!betaInviteValid(parsed.data.betaInvite)) {
+      return res.status(403).json({ success: false, message: "A valid private-beta invitation is required." });
     }
     try{
         const user = await registerUser(parsed.data)

@@ -1,4 +1,5 @@
 import express from "express";
+import { verifyDatabase } from "./config/release.js";
 import { requireAuth } from "./middleware/requireAuth.js";
 import { configureApiSecurity, handleApiError } from "./middleware/apiSecurity.js";
 import messagingRoutes from "./routes/messagingRoutes.js";
@@ -12,6 +13,16 @@ import profileRoutes, { publicProfileRoutes } from "./routes/profileRoutes.js";
 export function createApp() {
   const app = express();
   configureApiSecurity(app);
+
+  app.get("/health", async (_req, res) => {
+    res.set("Cache-Control", "no-store");
+    try {
+      await verifyDatabase();
+      res.json({ status: "ok" });
+    } catch {
+      res.status(503).json({ status: "unavailable" });
+    }
+  });
 
   app.use("/api/purchase-exchanges", purchaseExchangeRoutes);
   app.use("/api/trade-exchanges", tradeExchangeRoutes);

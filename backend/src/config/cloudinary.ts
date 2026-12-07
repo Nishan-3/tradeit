@@ -11,6 +11,7 @@ if(!cloudName ||!apiKey ||!apiSecret){
 
 
 cloudinary.config({
+  secure: true,
   cloud_name: cloudName,
   api_key: apiKey,
   api_secret:apiSecret

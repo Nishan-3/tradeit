@@ -32,6 +32,7 @@ function AuthField({ label, name, errors, ...input }: AuthFieldProps) {
 
 export function AuthPage({ mode }: { mode: "login" | "register" }) {
   const isRegister = mode === "register";
+  const requiresInvite = Boolean(import.meta.env.VITE_API_ORIGIN);
   const { login } = useAuth();
   const { state } = useLocation();
   const navigate = useNavigate();
@@ -61,7 +62,7 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
     setPending(true);
     try {
       if (isRegister) {
-        await registerAccount({ email, password, name });
+        await registerAccount({ email, password, name, betaInvite: String(form.get("betaInvite") ?? "").trim() || undefined });
         navigate("/login", { replace: true, state: { registeredEmail: email, returnTo } });
       } else {
         await login({ email, password });
@@ -111,6 +112,9 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
                 aria-describedby={isRegister ? "password-hint" : undefined}
                 errors={fieldErrors.password}
               />
+              {isRegister && requiresInvite && (
+                <AuthField name="betaInvite" label="Beta invitation code" type="password" autoComplete="off" maxLength={128} errors={fieldErrors.betaInvite} />
+              )}
               {isRegister && <p id="password-hint" className="-mt-2 text-sm text-muted">Use 8 to 128 characters.</p>}
               <button type="submit" className="mt-1 cursor-pointer button button-primary disabled:cursor-wait">
                 {pending ? (isRegister ? "Creating account…" : "Logging in…") : (isRegister ? "Create account" : "Log in")}

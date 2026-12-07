@@ -1,0 +1,20 @@
+\set ON_ERROR_STOP on
+\conninfo
+SELECT pg_advisory_lock(734109, 2);
+DO $check$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relkind IN ('r','p','v','m','S','f')) THEN
+    RAISE EXCEPTION 'Initialization requires an empty public schema';
+  END IF;
+END
+$check$;
+
+\ir 000_initial_schema.sql
+\ir 001_purchase_requests_pending_unique.sql
+\ir 002_purchase_exchange_handoff.sql
+\ir 003_direct_item_trades.sql
+\ir 004_marketplace_search_indexes.sql
+\ir 005_api_rate_limits.sql
+\ir 006_private_messaging.sql
+
+SELECT pg_advisory_unlock(734109, 2);

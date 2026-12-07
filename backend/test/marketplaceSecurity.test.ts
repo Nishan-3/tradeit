@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { createHash, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { once } from "node:events";
 import type { AddressInfo } from "node:net";
 import { after, before, test } from "node:test";
@@ -283,6 +283,16 @@ test("production emits secure session cookies, revokes logout, and rejects insec
   process.env.APP_ORIGINS = productionOrigin;
   try {
     const production = await listen(createApp());
+    const betaInvite = randomBytes(24).toString("hex");
+    process.env.BETA_INVITE_CODE = betaInvite;
+    rateKeys.push(createHash("sha256").update("register").update("\0").update("127.0.0.1").digest("hex"));
+    const registration = { email: `${randomUUID()}@example.test`, password, name: "Invited tester" };
+    const registrationOptions = { base: production, origin: productionOrigin };
+    await expectStatus(await mutate("/auth/register", registration, registrationOptions), 403);
+    await expectStatus(await mutate("/auth/register", { ...registration, betaInvite: "invalid" }, registrationOptions), 403);
+    const accepted = await expectStatus(await mutate("/auth/register", { ...registration, betaInvite }, registrationOptions), 201);
+    users.push(accepted.user.id);
+    assert.ok(!JSON.stringify(accepted).includes(betaInvite));
     const email = `${buyer}@example.test`;
     for (const [scope, subject] of [["login-ip", "127.0.0.1"], ["login-email-ip", `127.0.0.1\0${email}`]]) {
       rateKeys.push(createHash("sha256").update(scope).update("\0").update(subject).digest("hex"));
@@ -301,6 +311,7 @@ test("production emits secure session cookies, revokes logout, and rejects insec
   } finally {
     if (previous === undefined) delete process.env.NODE_ENV;
     else process.env.NODE_ENV = previous;
+    delete process.env.BETA_INVITE_CODE;
     process.env.APP_ORIGINS = trustedOrigin;
   }
 });

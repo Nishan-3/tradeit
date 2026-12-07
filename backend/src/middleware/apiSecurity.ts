@@ -10,7 +10,8 @@ function configuredOrigins(production: boolean) {
     ?? (production ? [] : ["http://localhost:5173", "http://127.0.0.1:5173"]);
   if (!values.length) throw new Error("Configure APP_ORIGINS with the frontend origins.");
   return new Set(values.map((value) => {
-    const url = new URL(value);
+    let url: URL;
+    try { url = new URL(value); } catch { throw new Error("APP_ORIGINS contains an invalid origin."); }
     if (!["http:", "https:"].includes(url.protocol) || url.username || url.password ||
         url.pathname !== "/" || url.search || url.hash || (production && url.protocol !== "https:")) {
       throw new Error("APP_ORIGINS must contain exact origins and use HTTPS in production.");
@@ -23,7 +24,7 @@ export function configureApiSecurity(app: Express) {
   const production = process.env.NODE_ENV === "production";
   const origins = configuredOrigins(production);
   const proxies = process.env.TRUST_PROXY?.split(",").map((value) => value.trim()).filter(Boolean);
-  if (proxies?.length) app.set("trust proxy", proxies);
+  if (proxies?.length) app.set("trust proxy", proxies.length === 1 && proxies[0] === "1" ? 1 : proxies);
 
   app.disable("x-powered-by");
   app.use("/api", (_req, res, next) => {

@@ -6,6 +6,7 @@ export interface LoginInput {
 
 export interface RegisterInput extends LoginInput {
   name: string;
+  betaInvite?: string;
 }
 
 interface AuthUser {

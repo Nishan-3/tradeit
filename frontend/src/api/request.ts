@@ -4,5 +4,6 @@ export function apiRequest(path: string, options: RequestInit = {}) {
   if (method !== "GET" && method !== "HEAD" && method !== "OPTIONS") {
     headers.set("X-TradeIt-Request", "1");
   }
-  return fetch(path, { ...options, headers });
+  const origin = import.meta.env.VITE_API_ORIGIN || "";
+  return fetch(origin + path, { ...options, headers });
 }
