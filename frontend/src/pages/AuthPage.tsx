@@ -32,7 +32,7 @@ function AuthField({ label, name, errors, ...input }: AuthFieldProps) {
 
 export function AuthPage({ mode }: { mode: "login" | "register" }) {
   const isRegister = mode === "register";
-  const requiresInvite = Boolean(import.meta.env.VITE_API_ORIGIN);
+  const requiresInvite = import.meta.env.VITE_REQUIRE_BETA_INVITE === "true" || Boolean(import.meta.env.VITE_API_ORIGIN);
   const { login } = useAuth();
   const { state } = useLocation();
   const navigate = useNavigate();

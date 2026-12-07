@@ -33,6 +33,85 @@ external hotlink, asset server, or Cloudinary upload. Rerunning the seeder
 upgrades only an exact original demo illustration under its original seed ID.
 Existing photos and user uploads are preserved.
 
+## Render Free private beta
+
+Create a Docker **Web Service** from `Nishan-3/tradeit`. Set the root
+directory to `backend`, Dockerfile to `./Dockerfile` relative to that
+root, region to **Oregon**, instance type to **Free**, and health check
+path to `/health`. Use the Dockerfile's default command. The server binds
+to `0.0.0.0` on Render's `PORT` and checks database readiness at startup
+and at `GET /health`. [Render web services](https://render.com/docs/web-services)
+
+| Web service variable | Value |
+| --- | --- |
+| `NODE_ENV` | `production` (also set by the Dockerfile) |
+| `PORT` | `10000` (Render default) |
+| `DATABASE_URL` | Internal Database URL from the Oregon Render Postgres instance in the same workspace |
+| `DB_SSLMODE` | `render-internal` |
+| `APP_ORIGINS` | Exact HTTPS site origin, for example `https://tradeit-web.onrender.com` |
+| `BETA_INVITE_CODE` | Private 32–128 character code. Generate with `openssl rand -hex 32` |
+| `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | Cloudinary account values |
+| `TRUST_PROXY` | Leave unset initially |
+| `DB_TLS_CA`, `DB_TLS_SERVER_NAME` | Leave unset for Render internal mode |
+
+Render supplies `RENDER=true` automatically. Internal mode requires TLS
+on a short private `dpg-…` host on port 5432. It accepts Render's
+self-signed internal certificate without authenticating it, so identity
+depends on Render's private network. For an external connection use the
+full external hostname in `DATABASE_URL` and set `DB_SSLMODE=verify-full`.
+The application checks the certificate chain and server identity.
+A copied `?sslmode=require` suffix does not change that policy.
+[Render Postgres connection modes](https://render.com/docs/postgresql-creating-connecting)
+
+Initialize only an authorized empty database with the existing
+`backend/migrations/init-empty.psql` entry point and `psql -X -v ON_ERROR_STOP=1`.
+For an existing database, check the migration state and apply only
+missing migrations. Startup checks readiness and leaves schema changes
+to the operator. Keep demo seeding out of production.
+
+Create a Render **Static Site** with root directory `frontend`, build
+command `npm ci --include=dev && npm run build`, and publish directory
+`dist`. Set `NODE_VERSION=22` and `VITE_REQUIRE_BETA_INVITE=true`.
+Leave `VITE_API_ORIGIN` unset so browser calls use relative `/api` URLs.
+The invite flag is public. Keep the actual invitation code on the
+backend.
+
+Add these rules in order, substituting the actual backend hostname.
+
+| Source | Destination | Action |
+| --- | --- | --- |
+| `/api/*` | `https://tradeit-api.onrender.com/api/*` | Rewrite |
+| `/*` | `/index.html` | Rewrite |
+
+Render documents external rewrites and request-cookie forwarding.
+The production app sets a host-only `Secure; HttpOnly; SameSite=Lax`
+cookie. With the rewrite, the browser should store it on the Static Site
+host. Before inviting users, verify the response cookie on Render with
+a disposable test account. [Static Site external rewrites](https://render.com/articles/how-to-proxy-analytics-through-your-own-domain)
+
+1. Open the Static Site over HTTPS. Refresh a deep link such as
+   `/login`. Check that `/api/auth/me` returns API JSON with HTTP 401
+   when signed out and `Cache-Control: no-store`.
+2. Register with the invite and log in. In browser DevTools confirm the
+   login response delivers `Set-Cookie` and the cookie belongs to the
+   Static Site host with `Secure`, `HttpOnly`, `SameSite=Lax`, and
+   path `/`. Check that `/api/auth/me` returns 200 after a reload.
+3. Edit the profile, then log out. Verify the sent browser origin is
+   the Static Site, the logout response clears the cookie, and
+   `/api/auth/me` returns 401 again. Confirm a separate browser context
+   cannot see authenticated responses. Check that `Cache-Control:
+   no-store` survives the rewrite.
+4. Check `/health` directly on the backend and upload a small image
+   using the configured Cloudinary account.
+
+With `TRUST_PROXY` unset, Express uses its socket peer. IP-based limits
+can share a Render proxy bucket. Consider `TRUST_PROXY=1` only after
+checking both the direct backend and rewritten routes from different
+clients and confirming the closest hop sets the rightmost forwarded
+address and that client-supplied forwarding headers cannot change the
+resolved IP. For a multi-hop route, use verified proxy addresses or
+ranges if available. Do not infer a trusted hop count from an example.
+
 ## Private beta release runbook
 
 Use two HTTPS hostnames under the same registrable domain, such as
