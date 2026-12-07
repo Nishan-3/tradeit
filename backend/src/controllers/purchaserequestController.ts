@@ -24,7 +24,7 @@ export const createPurchaseRequestController: RequestHandler = async (req, res) 
       return;
     }
 
-    console.error("Failed to create purchase request:", error);
+    console.error("Failed to create purchase request");
     res.status(500).json({ success: false, message: "Unable to create purchase request" });
   }
 };
@@ -39,7 +39,7 @@ export const incomingPurchaseRequestsController: RequestHandler = async (req, re
     const purchaseRequests = await getIncomingPurchases(req.authUserId);
     res.json({ success: true, purchaseRequests });
   } catch (error) {
-    console.error("Failed to load incoming purchase requests:", error);
+    console.error("Failed to load incoming purchase requests");
     res.status(500).json({ success: false, message: "Unable to load incoming offers" });
   }
 };
@@ -66,7 +66,7 @@ export function decidePurchaseRequestController(decision: "accept" | "reject"): 
         return;
       }
 
-      console.error(`Failed to ${decision} purchase request:`, error);
+      console.error(`Failed to ${decision} purchase request`);
       res.status(500).json({ success: false, message: `Unable to ${decision} offer` });
     }
   };

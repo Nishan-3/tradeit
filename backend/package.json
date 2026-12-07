@@ -8,7 +8,8 @@
         "build": "tsc",
         "start": "node dist/server.js",
         "typecheck": "tsc --noEmit",
-        "test": "tsx --test test/*.test.ts"
+        "test": "tsx --test test/*.test.ts",
+        "seed:demo": "tsx src/dev/seedDemo.ts"
     },
     "dependencies": {
         "argon2": "^0.45.2",

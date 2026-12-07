@@ -23,7 +23,7 @@ function AuthField({ label, name, errors, ...input }: AuthFieldProps) {
         required
         aria-invalid={errors?.length ? true : undefined}
         aria-describedby={errors?.length ? `${name}-errors` : input["aria-describedby"]}
-        className="w-full rounded-lg border border-line bg-white px-3 py-2.5 aria-invalid:border-red-600"
+        className="field w-full"
       />
       {errors?.length ? <p id={`${name}-errors`} className="mt-1 text-sm text-red-800">{errors.join(" ")}</p> : null}
     </div>
@@ -79,11 +79,11 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
     ? state.registeredEmail : undefined;
 
   return (
-    <main className="mx-auto max-w-lg px-5 py-8 sm:px-8 sm:py-14">
-      <div className="overflow-hidden rounded-3xl border border-line bg-white">
-        <header className="marketplace-hero bg-ink px-6 py-7 text-white sm:px-8">
-          <h1 className="text-3xl font-extrabold tracking-tight">{isRegister ? "Create your account" : "Log in to TradeIt"}</h1>
-          <p className="mt-2 text-emerald-50">
+    <main id="main-content" tabIndex={-1} className="page-narrow">
+      <div className="overflow-hidden surface">
+        <header className="marketplace-hero border-b border-line px-6 py-8 sm:px-8">
+          <h1 className="page-title">{isRegister ? "Create your account" : "Log in to TradeIt"}</h1>
+          <p className="mt-2 text-muted">
             {isRegister ? "Join your student marketplace." : "Access your TradeIt account."}
           </p>
         </header>
@@ -94,7 +94,7 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
           {!isRegister && state?.signedOut === true && (
             <p role="status" className="mb-5 rounded-lg bg-emerald-50 p-3 text-brand">You’ve been logged out.</p>
           )}
-          {error && <p role="alert" className="mb-5 rounded-lg bg-red-50 p-3 text-red-800">{error}</p>}
+          {error && <p role="alert" className="mb-5 notice-error">{error}</p>}
           <form onSubmit={submit} aria-busy={pending}>
             <fieldset disabled={pending} className="grid gap-4 disabled:opacity-70">
               {isRegister && (
@@ -112,7 +112,7 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
                 errors={fieldErrors.password}
               />
               {isRegister && <p id="password-hint" className="-mt-2 text-sm text-muted">Use 8 to 128 characters.</p>}
-              <button type="submit" className="mt-1 cursor-pointer rounded-lg bg-brand px-4 py-2.5 font-semibold text-white hover:bg-ink disabled:cursor-wait">
+              <button type="submit" className="mt-1 cursor-pointer button button-primary disabled:cursor-wait">
                 {pending ? (isRegister ? "Creating account…" : "Logging in…") : (isRegister ? "Create account" : "Log in")}
               </button>
             </fieldset>

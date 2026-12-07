@@ -16,7 +16,7 @@ function handleTrade(action: (req: Request, userId: string) => Promise<object>, 
       if (error instanceof TradeOfferError) {
         res.status(error.status).json({ success: false, message: error.message });
       } else {
-        console.error("Trade offer request failed:", error);
+        console.error("Trade offer request failed");
         res.status(500).json({ success: false, message: "Unable to process the trade offer." });
       }
     }
@@ -44,7 +44,7 @@ export const createTradeOfferController: RequestHandler = (req, res, next) => {
 };
 
 export const eligibleListingsController = handleTrade(async (_req, userId) => ({
-  listings: await getOwnListings(userId, true)
+  listings: await getOwnListings(userId, "trade")
 }));
 
 export function tradeOffersController(direction: "incoming" | "outgoing") {

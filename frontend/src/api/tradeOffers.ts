@@ -1,3 +1,4 @@
+import { apiRequest } from "./request";
 import type { Listing } from "../../types/listing";
 
 export interface TradeItem {
@@ -29,7 +30,7 @@ export class TradeOfferError extends Error {
 }
 
 async function requestTrade<T>(path: string, options: RequestInit = {}) {
-  const response = await fetch(`/api/trade-offers${path}`, {
+  const response = await apiRequest(`/api/trade-offers${path}`, {
     ...options,
     credentials: "include",
     cache: "no-store",

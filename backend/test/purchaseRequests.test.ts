@@ -2,17 +2,18 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { once } from "node:events";
 import type { AddressInfo } from "node:net";
-import { after, before, test } from "node:test";
+import { after, before, beforeEach, test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import express from "express";
 import { pool } from "../src/config/db.js";
 import purchaseRequestRoutes from "../src/routes/purchaserequestRoutes.js";
 import { createSession } from "../src/services/sessionService.js";
 
-const buyerId = randomUUID();
+let buyerId: string;
 const ownerId = randomUUID();
 const otherBuyerId = randomUUID();
 const listingIds: string[] = [];
+const testUsers = [ownerId, otherBuyerId];
 let cookie: string;
 let sellerCookie: string;
 let otherBuyerCookie: string;
@@ -21,12 +22,11 @@ let server: ReturnType<ReturnType<typeof express>["listen"]> | undefined;
 
 before(async () => {
   await pool.query(
-    "INSERT INTO users (id, email, password_hash) VALUES ($1, $2, 'test'), ($3, $4, 'test'), ($5, $6, 'test')",
-    [buyerId, `${buyerId}@example.test`, ownerId, `${ownerId}@example.test`, otherBuyerId, `${otherBuyerId}@example.test`]
+    "INSERT INTO users (id, email, password_hash) VALUES ($1, $2, 'test'), ($3, $4, 'test')",
+    [ownerId, `${ownerId}@example.test`, otherBuyerId, `${otherBuyerId}@example.test`]
   );
-  await pool.query("INSERT INTO profiles (user_id, display_name) VALUES ($1, 'Test Buyer')", [buyerId]);
-  [cookie, sellerCookie, otherBuyerCookie] = await Promise.all(
-    [buyerId, ownerId, otherBuyerId].map(async (id) => `tradeit_session=${(await createSession(id)).token}`)
+  [sellerCookie, otherBuyerCookie] = await Promise.all(
+    [ownerId, otherBuyerId].map(async (id) => `tradeit_session=${(await createSession(id)).token}`)
   );
 
   const app = express();
@@ -35,6 +35,15 @@ before(async () => {
   server = app.listen(0, "127.0.0.1");
   await once(server, "listening");
   endpoint = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/purchase-requests`;
+});
+
+beforeEach(async () => {
+  // Use a fresh buyer so validation and concurrency cases don't share an abuse quota.
+  buyerId = randomUUID();
+  testUsers.push(buyerId);
+  await pool.query("INSERT INTO users (id, email, password_hash) VALUES ($1, $2, 'test')", [buyerId, `${buyerId}@example.test`]);
+  await pool.query("INSERT INTO profiles (user_id, display_name) VALUES ($1, 'Test Buyer')", [buyerId]);
+  cookie = `tradeit_session=${(await createSession(buyerId)).token}`;
 });
 
 after(async () => {
@@ -53,8 +62,7 @@ after(async () => {
     );
     await pool.query("DELETE FROM purchase_requests WHERE listing_id = ANY($1::uuid[])", [listingIds]);
     await pool.query("DELETE FROM listings WHERE id = ANY($1::uuid[])", [listingIds]);
-    await pool.query("DELETE FROM profiles WHERE user_id = $1", [buyerId]);
-    await pool.query("DELETE FROM users WHERE id = ANY($1::uuid[])", [[buyerId, ownerId, otherBuyerId]]);
+    await pool.query("DELETE FROM users WHERE id = ANY($1::uuid[])", [testUsers]);
   } finally {
     await pool.end();
   }

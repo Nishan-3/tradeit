@@ -69,7 +69,7 @@ export function ListingImagePicker({ images = [], listingTitle, files, onChange 
   }
 
   return (
-    <div className="grid gap-2">
+    <div className="grid gap-3 rounded-panel border border-dashed border-control bg-canvas p-4">
       {images.length > 0 && (
         <ul aria-label="Existing listing images" className="grid grid-cols-3 gap-2 sm:grid-cols-5">
           {images.map((image, index) => (
@@ -85,7 +85,7 @@ export function ListingImagePicker({ images = [], listingTitle, files, onChange 
       <p id={`${id}-hint`} className="text-sm text-muted">Up to five images per listing. JPEG, PNG, or WebP, 5 MB each.</p>
       <input id={id} type="file" accept={imageTypes.join(",")} multiple
         aria-describedby={`${id}-hint`} onChange={selectFiles} disabled={files.length >= slots}
-        className="w-full rounded-lg border border-line bg-white p-2 text-sm file:mr-3 file:cursor-pointer file:rounded-md file:bg-emerald-50 file:px-3 file:py-2 file:font-semibold file:text-brand disabled:opacity-60" />
+        className="w-full field p-2 text-sm file:mr-3 file:cursor-pointer file:rounded-md file:bg-accent file:px-3 file:py-2 file:font-semibold file:text-brand disabled:opacity-60" />
       {error && <p role="alert" className="break-words text-sm text-red-800">{error}</p>}
       {files.length > 0 && (
         <ul aria-label="Selected listing images" className="grid grid-cols-3 gap-2 sm:grid-cols-5">

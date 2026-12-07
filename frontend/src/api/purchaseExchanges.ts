@@ -1,15 +1,37 @@
-export interface PurchaseExchange {
+import { apiRequest } from "./request";
+interface ExchangeProgress {
   id: string;
   status: "PENDING" | "IN_PROGRESS" | "VERIFIED" | "DISPUTED" | "CANCELLED";
   created_at: string;
+  handoff_available: boolean;
+}
+
+interface PurchaseExchange extends ExchangeProgress {
+  kind: "purchase";
   listing_title: string;
   listing_image_url: string | null;
   offered_price: string;
   role: "buyer" | "seller";
   buyer_confirmed_at: string | null;
   seller_confirmed_at: string | null;
-  handoff_available: boolean;
 }
+
+interface TradeExchangeItem {
+  id: string;
+  title: string;
+  image_url: string | null;
+}
+
+interface TradeExchange extends ExchangeProgress {
+  kind: "trade";
+  offered_item: TradeExchangeItem;
+  requested_item: TradeExchangeItem;
+  role: "proposer" | "recipient";
+  proposer_confirmed_at: string | null;
+  recipient_confirmed_at: string | null;
+}
+
+export type Exchange = PurchaseExchange | TradeExchange;
 
 export interface HandoffChallenge {
   code: string;
@@ -31,8 +53,8 @@ export class PurchaseExchangeError extends Error {
   }
 }
 
-async function requestExchange<T>(path: string, options: RequestInit = {}) {
-  const response = await fetch(`/api/purchase-exchanges${path}`, {
+async function requestExchange<T>(kind: Exchange["kind"], path: string, options: RequestInit = {}) {
+  const response = await apiRequest(`/api/${kind}-exchanges${path}`, {
     ...options,
     credentials: "include",
     cache: "no-store",
@@ -44,13 +66,20 @@ async function requestExchange<T>(path: string, options: RequestInit = {}) {
   throw new PurchaseExchangeError(response.status, message);
 }
 
-export async function getPurchaseExchanges(signal: AbortSignal) {
-  const { exchanges } = await requestExchange<{ exchanges: PurchaseExchange[] }>("", { signal });
-  return exchanges;
+export async function getExchanges(signal: AbortSignal) {
+  const [purchases, trades] = await Promise.all([
+    requestExchange<{ exchanges: Omit<PurchaseExchange, "kind">[] }>("purchase", "", { signal }),
+    requestExchange<{ exchanges: Omit<TradeExchange, "kind">[] }>("trade", "", { signal }),
+  ]);
+  const exchanges: Exchange[] = [
+    ...purchases.exchanges.map((exchange) => ({ ...exchange, kind: "purchase" as const })),
+    ...trades.exchanges.map((exchange) => ({ ...exchange, kind: "trade" as const })),
+  ];
+  return exchanges.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
 }
 
-export async function rotateHandoffChallenge(id: string) {
-  const { challenge } = await requestExchange<{ challenge: HandoffChallenge }>(`/${id}/challenge`, {
+export async function rotateHandoffChallenge({ kind, id }: Exchange) {
+  const { challenge } = await requestExchange<{ challenge: HandoffChallenge }>(kind, `/${id}/challenge`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: "{}",
@@ -58,11 +87,18 @@ export async function rotateHandoffChallenge(id: string) {
   return challenge;
 }
 
-export async function confirmHandoff(id: string, code: string) {
-  const { exchange } = await requestExchange<{ exchange: PurchaseExchange }>(`/${id}/confirm`, {
+export async function confirmHandoff({ kind, id }: Exchange, code: string): Promise<Exchange> {
+  const path = `/${id}/confirm`;
+  const options = {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ code, handoffConfirmed: true }),
-  });
-  return exchange;
+  };
+  if (kind === "trade") {
+    const { exchange } = await requestExchange<{ exchange: Omit<TradeExchange, "kind"> }>(kind, path, options);
+    return { ...exchange, kind };
+  }
+
+  const { exchange } = await requestExchange<{ exchange: Omit<PurchaseExchange, "kind"> }>(kind, path, options);
+  return { ...exchange, kind };
 }

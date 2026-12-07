@@ -1,3 +1,4 @@
+import { StatusBadge } from "../components/StatusBadge";
 import { useEffect, useState } from "react";
 import { decideOffer, getIncomingOffers, PurchaseRequestError } from "../api/purchaseRequests";
 import type { IncomingOffer, OfferDecision } from "../api/purchaseRequests";
@@ -70,11 +71,11 @@ export function OffersReceivedPage() {
   }
 
   return (
-    <main className="mx-auto max-w-6xl px-5 py-8 sm:px-8 sm:py-12">
-      <h1 className="mb-6 text-3xl font-extrabold tracking-tight sm:text-4xl">Offers Received</h1>
-      {feedback && <p role="status" className="mb-5 rounded-lg bg-emerald-100 p-3 text-brand">{feedback}</p>}
+    <main id="main-content" tabIndex={-1} className="page-shell">
+      <h1 className="mb-6 page-title">Offers Received</h1>
+      {feedback && <p role="status" className="mb-5 notice-success">{feedback}</p>}
       {error && (
-        <div className="mb-5 flex flex-wrap items-center gap-3 rounded-lg bg-red-50 p-3 text-red-800">
+        <div className="mb-5 flex flex-wrap items-center gap-3 notice-error">
           <p role="alert">{error}</p>
           <button type="button" onClick={refreshOffers} className="cursor-pointer font-semibold underline">
             Refresh offers
@@ -83,13 +84,13 @@ export function OffersReceivedPage() {
       )}
       {loading && <p role="status" className="mb-5 text-muted">{offers ? "Refreshing offers…" : "Loading offers…"}</p>}
       {offers?.length === 0 && (
-        <p className="rounded-2xl border border-dashed border-line bg-white px-6 py-12 text-center text-muted">
+        <p className="empty-panel px-6 py-12 text-center text-muted">
           You haven’t received any offers yet.
         </p>
       )}
       <ul className="space-y-3">
         {offers?.map((offer) => (
-          <li key={offer.id} className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-line bg-white p-4 sm:p-5">
+          <li key={offer.id} className="flex flex-wrap items-center justify-between gap-4 surface p-4 sm:p-5">
             <div>
               <h2 className="text-lg font-bold">{offer.listing_title}</h2>
               <p className="text-sm text-muted">
@@ -98,7 +99,7 @@ export function OffersReceivedPage() {
             </div>
             <div className="flex flex-wrap items-center gap-3">
               <p className="font-bold">{currency.format(Number(offer.offered_price))}</p>
-              <span className="rounded-full border border-line px-3 py-1 text-sm font-semibold">{statusLabels[offer.status]}</span>
+              <StatusBadge status={offer.status}>{statusLabels[offer.status]}</StatusBadge>
               {offer.status === "PENDING" && (
                 <>
                   <button type="button" disabled={loading || Boolean(pending)} onClick={() => void confirmDecision(offer, "accept")}

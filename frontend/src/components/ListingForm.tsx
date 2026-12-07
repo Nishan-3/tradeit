@@ -7,7 +7,7 @@ import type { ListingFieldErrors } from "../api/listings";
 import { listingManagementPath } from "../listings/paths";
 import { ListingImagePicker } from "./ListingImagePicker";
 
-const inputClass = "w-full rounded-lg border border-line bg-white px-3 py-2.5 aria-invalid:border-red-600";
+const inputClass = "field w-full aria-invalid:border-red-600";
 
 function Field({ name, label, errors, children }: {
   name: keyof CreateListingInput;
@@ -121,7 +121,7 @@ export function ListingForm({ listing }: { listing?: Listing }) {
   }
 
   return (
-    <div className="rounded-2xl border border-line bg-white p-5 sm:p-7">
+    <div className="surface p-5 sm:p-7">
       {error && <p role="alert" className="mb-5 rounded-lg bg-red-50 p-3 text-red-800">{error}</p>}
       <form onSubmit={submit} aria-busy={!!pending}>
         <fieldset disabled={!!pending} className="grid gap-5 disabled:opacity-70">
@@ -161,7 +161,7 @@ export function ListingForm({ listing }: { listing?: Listing }) {
           <ListingImagePicker images={listing?.images} listingTitle={listing?.title} files={files} onChange={setFiles} />
           <div className="flex flex-wrap items-center gap-4 border-t border-line pt-5">
             <button type="submit" disabled={!!savedId && files.length === 0}
-              className="cursor-pointer rounded-lg bg-brand px-4 py-2.5 font-semibold text-white hover:bg-ink disabled:cursor-not-allowed disabled:opacity-60">
+              className="cursor-pointer button button-primary disabled:cursor-not-allowed disabled:opacity-60">
               {pending === "upload" ? "Uploading images…" :
                 pending === "save" ? (listing ? "Saving…" : "Creating…") :
                 savedId ? "Retry image upload" : listing ? "Save changes" : "Create listing"}

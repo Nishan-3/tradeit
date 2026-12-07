@@ -1,3 +1,4 @@
+import { StatusBadge } from "../components/StatusBadge";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { decideTradeOffer, getTradeOffers, TradeOfferError } from "../api/tradeOffers";
@@ -71,30 +72,30 @@ export function MyTradesPage() {
   }
 
   return (
-    <main className="mx-auto max-w-6xl space-y-6 px-5 py-8 sm:px-8 sm:py-12">
+    <main id="main-content" tabIndex={-1} className="page-shell space-y-5">
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">My Trades</h1>
+        <h1 className="page-title">My Trades</h1>
         <div className="flex flex-wrap items-center gap-4">
           <Link to={myExchangesPath} className="font-semibold text-brand underline">My Exchanges</Link>
           <button type="button" onClick={() => { setError(""); refreshOffers(); }} disabled={loading || Boolean(pending)}
-            className="rounded-lg border border-line px-3 py-2 font-semibold text-brand disabled:opacity-60">Refresh trades</button>
+            className="button button-secondary disabled:opacity-60">Refresh trades</button>
         </div>
       </header>
-      {feedback && <p role="status" className="rounded-lg bg-emerald-100 p-3 text-brand">{feedback}</p>}
-      {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-red-800">{error}</p>}
+      {feedback && <p role="status" className="notice-success">{feedback}</p>}
+      {error && <p role="alert" className="notice-error">{error}</p>}
       {loading && <p role="status" className="text-muted">Loading trades…</p>}
       {offers && (["incoming", "outgoing"] as const).map((direction) => (
         <section key={direction} aria-labelledby={`${direction}-trades`} className="space-y-3">
           <h2 id={`${direction}-trades`} className="text-xl font-bold">{direction === "incoming" ? "Incoming offers" : "Outgoing offers"}</h2>
-          {offers[direction].length === 0 ? <p className="rounded-xl border border-dashed border-line bg-white p-4 text-muted">No {direction} trade offers.</p> : (
+          {offers[direction].length === 0 ? <p className="empty-panel p-4 text-muted">No {direction} trade offers.</p> : (
             <ul className="space-y-3">
               {offers[direction].map((offer) => (
-                <li key={offer.id} className="space-y-4 rounded-xl border border-line bg-white p-4 sm:p-5">
+                <li key={offer.id} className="space-y-4 surface p-4 sm:p-5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="text-sm text-muted">
                       From {offer.sender_name} to {offer.recipient_name} · <time dateTime={offer.created_at}>{date.format(new Date(offer.created_at))}</time>
                     </p>
-                    <span className="rounded-full border border-line px-3 py-1 text-sm font-semibold">{statusLabels[offer.status]}</span>
+                    <StatusBadge status={offer.status}>{statusLabels[offer.status]}</StatusBadge>
                   </div>
                   <div className="grid gap-3 sm:grid-cols-2">
                     <TradeItemPreview label="Offered item" title={offer.offered_item.title} image={offer.offered_item.images[0]} />

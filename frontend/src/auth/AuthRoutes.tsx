@@ -1,6 +1,6 @@
 import { matchPath, Navigate, Outlet, useLocation } from "react-router";
 import { useAuth } from "./AuthContext";
-import { myExchangesPath, myTradesPath, offersReceivedPath } from "./paths";
+import { messagesRoute, accountSettingsPath, editProfilePath, myExchangesPath, myProfilePath, myTradesPath, offersReceivedPath } from "./paths";
 
 import { createListingPath, editListingRoute, listingDetailRoute, listingManagementPath } from "../listings/paths";
 
@@ -10,7 +10,7 @@ export function accountDestination(state: unknown) {
   }
 
   const path = state.returnTo;
-  return path === myTradesPath || path === myExchangesPath || path === offersReceivedPath || path === listingManagementPath || path === createListingPath ||
+  return matchPath(messagesRoute, path) || path === myProfilePath || path === editProfilePath || path === accountSettingsPath || path === myTradesPath || path === myExchangesPath || path === offersReceivedPath || path === listingManagementPath || path === createListingPath ||
     matchPath(editListingRoute, path) || matchPath(listingDetailRoute, path)
     ? path : "/";
 }
@@ -19,7 +19,7 @@ function SessionFeedback() {
   const { session, retrySession } = useAuth();
 
   return (
-    <main className="mx-auto max-w-6xl px-5 py-10 sm:px-8">
+    <main id="main-content" tabIndex={-1} className="page-shell">
       {session.status === "loading" ? (
         <p role="status" className="text-muted">Checking your session…</p>
       ) : (
@@ -39,7 +39,9 @@ export function ProtectedRoute() {
   const { pathname } = useLocation();
 
   if (session.status === "signed-in") return <Outlet />;
-  if (session.status === "signed-out") return <Navigate to="/login" replace state={{ returnTo: pathname }} />;
+  if (session.status === "signed-out") {
+    return <Navigate to="/login" replace state={session.signedOut ? { signedOut: true } : { returnTo: pathname }} />;
+  }
   return <SessionFeedback />;
 }
 

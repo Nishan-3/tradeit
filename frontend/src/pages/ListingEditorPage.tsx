@@ -14,7 +14,7 @@ function EditListingForm() {
 
   const listing = state.listings.find((entry) => entry.id === listingId);
   if (!listing) {
-    return <p role="alert" className="rounded-2xl border border-line bg-white p-5">This listing isn’t available in your active listings.</p>;
+    return <p role="alert" className="surface p-5">This listing isn’t available in your active listings.</p>;
   }
 
   return <ListingForm listing={listing} key={listing.id} />;
@@ -22,9 +22,9 @@ function EditListingForm() {
 
 export function ListingEditorPage({ mode }: { mode: "create" | "edit" }) {
   return (
-    <main className="mx-auto max-w-2xl px-5 py-8 sm:px-8 sm:py-12">
+    <main id="main-content" tabIndex={-1} className="page-narrow">
       <Link to={listingManagementPath} className="text-sm font-semibold text-brand hover:underline">Back to my listings</Link>
-      <h1 className="mb-6 mt-3 text-3xl font-extrabold tracking-tight sm:text-4xl">
+      <h1 className="mb-6 mt-3 page-title">
         {mode === "create" ? "Create listing" : "Edit listing"}
       </h1>
       {mode === "create" ? <ListingForm /> : <EditListingForm />}

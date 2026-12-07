@@ -1,14 +1,10 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import type { Listing, ListingType } from "../../types/listing";
+import { publicProfilePath } from "../auth/paths";
 import { ListingPhoto } from "./ListingPhoto";
 
-const labelStyles: Record<ListingType, string> = {
-  SELL: "bg-emerald-100 text-emerald-900",
-  TRADE: "bg-sky-100 text-sky-900",
-  BOTH: "bg-violet-100 text-violet-900",
-};
-
+const typeLabels: Record<ListingType, string> = { SELL: "For sale", TRADE: "For trade", BOTH: "Sale or trade" };
 const currency = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 
 interface ListingCardProps {
@@ -19,25 +15,31 @@ interface ListingCardProps {
 
 export function ListingCard({ listing, detailHref, actions }: ListingCardProps) {
   const { title, description, listing_type, price } = listing;
-  const displayPrice = price === null
-    ? (listing_type === "TRADE" ? "Trade only" : "Price unavailable")
-    : currency.format(Number(price));
+  const displayPrice = listing_type === "TRADE" ? "Trade only"
+    : price === null ? "Price unavailable" : currency.format(Number(price));
+  const photo = <ListingPhoto src={listing.images?.[0]?.image_url} alt={detailHref ? "" : `Photo of ${title}`}
+    className="listing-media aspect-[4/3]" showMissingLabel />;
 
   return (
-    <article className="flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border border-line bg-white">
+    <article className="surface group flex h-full min-w-0 flex-col overflow-hidden transition-shadow hover:shadow-lift">
       <div className="relative">
-        <ListingPhoto src={listing.images?.[0]?.image_url} alt={`Photo of ${title}`}
-          className="listing-media aspect-video" />
-        <span className={`absolute left-3 top-3 rounded-full px-3 py-1 text-xs font-bold ${labelStyles[listing_type]}`}>
-          {listing_type}
+        {detailHref ? <Link to={detailHref} aria-label={`View ${title}`} tabIndex={-1}
+          className="block focus-visible:outline-offset-[-4px]">{photo}</Link> : photo}
+        <span className="pointer-events-none absolute bottom-3 left-3 max-w-[calc(100%-1.5rem)] rounded-full bg-white px-2.5 py-1 text-xs font-semibold text-brand shadow-panel">
+          {typeLabels[listing_type]}
         </span>
       </div>
-      <div className="flex flex-1 flex-col gap-2 p-5 wrap-anywhere">
-        <h3 className="text-lg leading-snug font-bold">
-          {detailHref ? <Link to={detailHref} className="hover:underline">{title}</Link> : title}
+      <div className="flex flex-1 flex-col gap-1.5 p-4 wrap-anywhere">
+        <h3 className="text-base leading-snug font-semibold">
+          {detailHref ? <Link to={detailHref} className="hover:text-brand hover:underline">{title}</Link> : title}
         </h3>
-        <p className="flex-1 leading-relaxed text-muted">{description?.trim() ? description : "No description provided."}</p>
-        <p className="mt-2 font-bold text-brand">{displayPrice}</p>
+        <p className="text-lg font-bold tracking-tight text-ink">{displayPrice}</p>
+        {description?.trim() && <p className="line-clamp-2 text-sm leading-relaxed text-muted">{description}</p>}
+        {listing.owner_id && listing.seller_display_name && (
+          <p className="mt-auto pt-2 text-sm text-muted">
+            <Link to={publicProfilePath(listing.owner_id)} className="font-medium hover:text-brand hover:underline">{listing.seller_display_name}</Link>
+          </p>
+        )}
         {actions}
       </div>
     </article>

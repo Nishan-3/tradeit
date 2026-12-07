@@ -1,6 +1,9 @@
 import argon2 from 'argon2'
 import {pool} from '../config/db.js'
 
+// Verify against a non-account hash on misses to keep the Argon2 work comparable.
+const dummyPasswordHash = "$argon2id$v=19$m=65536,t=3,p=4$z+kNP68+F1mZF/x+4eHkxA$Yfg4fCPqzloe7ufax+KlceYZWcjHPkXIezKakqRiTis";
+
 type registerInput = {
     email:string,
     name:string,
@@ -57,19 +60,8 @@ export async function loginUser(input: loginInput) {
 
   const user = result.rows[0];
 
-  if (!user) {
-    return null;
-  }
-
-  // Verify the submitted password against the stored hash
-  const isValid = await argon2.verify(
-    user.password_hash,
-    input.password
-  );
-
-  if (!isValid) {
-    return null;
-  }
+  const isValid = await argon2.verify(user?.password_hash ?? dummyPasswordHash, input.password);
+  if (!user || !isValid) return null;
 
   return {
     id: user.id,

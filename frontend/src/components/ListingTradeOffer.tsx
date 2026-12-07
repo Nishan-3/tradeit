@@ -55,14 +55,14 @@ function TradeProposal({ listing }: { listing: ListingDetail }) {
   }
 
   if (sent) return (
-    <div className="mt-4 rounded-xl border border-line bg-white p-4">
+    <div className="mt-4 surface p-4">
       <p role="status" className="font-semibold text-brand">Trade offer sent. Status: Pending.</p>
       <Link to={myTradesPath} className="text-sm font-semibold text-brand underline">View My Trades</Link>
     </div>
   );
 
   return (
-    <section aria-label="Propose an item trade" className="mt-4 space-y-4 rounded-xl border border-line bg-white p-4">
+    <section aria-label="Propose an item trade" className="mt-4 space-y-4 surface p-4">
       <TradeItemPreview label="Item you want" title={listing.title} image={listing.images?.[0]?.image_url} />
       {eligible.status === "loading" && <p role="status">Loading your eligible items…</p>}
       {eligible.status === "error" && (
@@ -96,13 +96,13 @@ function TradeProposal({ listing }: { listing: ListingDetail }) {
           {offered && <TradeItemPreview label="Item you’re offering" title={offered.title} image={offered.images?.[0]?.image_url} />}
           {review ? (
             <div className="flex flex-wrap gap-2">
-              <button type="button" disabled={pending} onClick={() => void submit()} className="rounded-lg bg-brand px-3 py-2 font-semibold text-white disabled:opacity-60">
+              <button type="button" disabled={pending} onClick={() => void submit()} className="button button-primary disabled:opacity-60">
                 {pending ? "Sending trade offer…" : "Send trade offer"}
               </button>
               <button type="button" disabled={pending} onClick={() => setReview(false)} className="rounded-lg border border-line px-3 py-2 font-semibold text-brand">Back</button>
             </div>
           ) : (
-            <button type="button" disabled={!offered} onClick={() => setReview(true)} className="rounded-lg bg-brand px-3 py-2 font-semibold text-white disabled:opacity-60">
+            <button type="button" disabled={!offered} onClick={() => setReview(true)} className="button button-primary disabled:opacity-60">
               Review trade
             </button>
           )}
@@ -128,7 +128,7 @@ export function ListingTradeOffer({ listing }: { listing: ListingDetail }) {
   );
   if (session.status !== "signed-in" || session.userId === ownerId) return null;
   return open ? <TradeProposal listing={listing} key={session.userId} /> : (
-    <button type="button" onClick={() => setOpen(true)} className="mt-4 rounded-lg border border-line px-4 py-2.5 font-semibold text-brand hover:bg-emerald-50">
+    <button type="button" onClick={() => setOpen(true)} className={`button mt-3 w-full ${type === "TRADE" ? "button-primary" : "button-secondary"}`}>
       Propose trade
     </button>
   );

@@ -3,6 +3,13 @@ import {pool} from '../config/db.js'
 
 const SESSION_DURATION_DAYS = 7;
 
+export function sessionTokenFromCookie(header?: string) {
+  const token = header?.split(";").map((cookie) => cookie.trim())
+    .find((cookie) => cookie.startsWith("tradeit_session="))
+    ?.slice("tradeit_session=".length);
+  return token && /^[a-f0-9]{64}$/.test(token) ? token : undefined;
+}
+
 
 export async function createSession(userId:string){
       // Generate a cryptographically secure random token
@@ -53,7 +60,7 @@ export const revokeSession = async (token: string) => {
     .update(token)
     .digest("hex");
 
-  const result = await pool.query(
+  await pool.query(
     `UPDATE auth_sessions
      SET revoked_at = NOW()
      WHERE token_hash = $1
@@ -61,5 +68,4 @@ export const revokeSession = async (token: string) => {
     [hashToken]
   );
 
-  console.log("Sessions revoked:", result.rowCount);
 };

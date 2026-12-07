@@ -2,31 +2,27 @@ import type { Request, Response } from "express";
 import { getAllListings ,createListing,getListingById,updateListing,deleteListing} from "../services/listingService.js";
 import { createListingSchema,updateListingSchema} from "../schemas/listingSchema.js";
 import { getOwnListings, InvalidListingUpdateError, ReservedListingError } from "../services/listingService.js";
-import { success, z} from "zod";
+import { marketplaceQuerySchema } from "../schemas/marketplaceSchema.js";
+import { z } from "zod";
 
 const idSchema = z.uuid();
-// the controller responsible for showing all listings
-export const getAllListingsController = async(req:Request,res:Response) =>{
-    
-try{
-    const listings = await getAllListings()
-    res.status(200).json({
-         success: true,
-      count: listings.length,
-        listings:listings
+export async function getAllListingsController(req: Request, res: Response) {
+  const query = marketplaceQuerySchema.safeParse(req.query);
+  if (!query.success) {
+    return res.status(400).json({
+      success: false, message: "Check your search filters.", errors: query.error.flatten()
+    });
+  }
 
-    })
-}catch (err) {
-  console.error("Failed to fetch listings:", err);
+  try {
+    const result = await getAllListings(query.data);
+    return res.json({ success: true, count: result.listings.length, ...result });
+  } catch {
+    console.error("Unable to search listings");
+    return res.status(500).json({ success: false, message: "Unable to fetch listings." });
+  }
+}
 
-  return res.status(500).json({
-    success: false,
-    message: "Unable to fetch listings"
-  });
-}
-        
-    
-}
 export async function getOwnListingsController(req: Request, res: Response) {
   const ownerId = req.authUserId;
   if (!ownerId) {
@@ -37,7 +33,7 @@ export async function getOwnListingsController(req: Request, res: Response) {
     const listings = await getOwnListings(ownerId);
     return res.status(200).json({ success: true, count: listings.length, listings });
   } catch (error) {
-    console.error("Failed to fetch own listings:", error);
+    console.error("Failed to fetch own listings");
     return res.status(500).json({ success: false, message: "Unable to fetch your listings" });
   }
 }
@@ -67,7 +63,7 @@ export const createListingController = async(req:Request,res:Response) =>{
       listing:resultData
     });
     }catch(error){
-            console.error("Failed to create listing:", error);
+            console.error("Failed to create listing");
 
     return res.status(500).json({
       success: false,
@@ -165,7 +161,7 @@ const id = resultID.data
     });
   }
 
-  console.error("Failed to update listing:", error);
+  console.error("Failed to update listing");
 
   return res.status(500).json({
     success: false,
@@ -224,7 +220,7 @@ export const deleteListingController = async (
     if (error instanceof ReservedListingError) {
       return res.status(409).json({ success: false, message: error.message });
     }
-    console.error("Failed to remove listing:", error);
+    console.error("Failed to remove listing");
 
     return res.status(500).json({
       success: false,

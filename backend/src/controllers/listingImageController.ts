@@ -68,9 +68,9 @@ export const uploadListingImagesController = async (
       });
     }
 
-    const detectedType = await fileTypeFromBuffer(file.buffer);
+    const detectedType = await fileTypeFromBuffer(file.buffer).catch(() => undefined);
 
-    if (!detectedType || !ALLOWED_TYPES.has(detectedType.mime)) {
+    if (!detectedType || !ALLOWED_TYPES.has(detectedType.mime) || file.mimetype !== detectedType.mime) {
       return res.status(400).json({
         success: false,
         message: "Only JPEG, PNG, and WebP images are allowed"
@@ -176,7 +176,7 @@ export const uploadListingImagesController = async (
       try {
         await client.query("ROLLBACK");
       } catch (rollbackError) {
-        console.error("Rollback failed:", rollbackError);
+        console.error("Image upload rollback failed");
       }
 
       // Remove uploaded Cloudinary files if DB operation fails
@@ -184,16 +184,12 @@ export const uploadListingImagesController = async (
         try {
           await cloudinary.uploader.destroy(publicId);
         } catch (cleanupError) {
-          console.error(
-            "Cloudinary cleanup failed:",
-            publicId,
-            cleanupError
-          );
+          console.error("Cloudinary listing image cleanup failed");
         }
       }
     }
 
-    console.error("Image upload failed:", error);
+    console.error("Listing image upload failed");
 
     return res.status(500).json({
       success: false,

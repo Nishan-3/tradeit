@@ -4,7 +4,8 @@ import { AuthError, getSessionUserId, loginAccount, logoutAccount } from "../api
 import type { LoginInput } from "../api/auth";
 
 type Session =
-  | { status: "loading" | "signed-out" | "error" }
+  | { status: "loading" | "error" }
+  | { status: "signed-out"; signedOut?: boolean }
   | { status: "signed-in"; userId: string };
 
 interface AuthContextValue {
@@ -44,7 +45,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   async function logout() {
     await logoutAccount();
-    setSession({ status: "signed-out" });
+    setSession({ status: "signed-out", signedOut: true });
   }
 
   function retrySession() {

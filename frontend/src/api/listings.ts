@@ -1,9 +1,11 @@
+import { apiRequest } from "./request";
 import type {
   CreateListingInput,
   ListingDetail,
   ListingImage,
   ListingResponse,
   ListingsResponse,
+  MarketplaceListingsResponse,
   UpdateListingInput,
 } from "../../types/listing";
 
@@ -29,7 +31,7 @@ async function requestListings<T extends { success: true }>(
   fallback: string,
   options: RequestInit,
 ): Promise<T> {
-  const response = await fetch(path, { ...options, credentials: "include" });
+  const response = await apiRequest(path, { ...options, credentials: "include" });
   const data: T | ListingFailure | null = await response.json().catch(() => null);
   if (response.ok && data?.success === true) return data;
 
@@ -53,8 +55,10 @@ async function readListings(path: string, fallback: string, signal: AbortSignal)
   return data.listings;
 }
 
-export function fetchListings(signal: AbortSignal) {
-  return readListings("/api/listings", "Couldn’t load listings.", signal);
+export function fetchMarketplaceListings(query: string, signal: AbortSignal) {
+  return requestListings<MarketplaceListingsResponse>(
+    `/api/listings${query ? `?${query}` : ""}`, "Couldn’t load listings.", { signal, cache: "no-store" },
+  );
 }
 
 export function fetchOwnListings(signal: AbortSignal) {

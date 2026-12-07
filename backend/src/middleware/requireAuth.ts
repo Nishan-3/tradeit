@@ -1,16 +1,9 @@
 import type { RequestHandler } from "express";
-import { verifySession } from "../services/sessionService.js";
-import { success } from "zod";
+import { sessionTokenFromCookie, verifySession } from "../services/sessionService.js";
 
 export const  requireAuth:RequestHandler = async (req,res,next) =>{
     try{
-    // read the cookie header 
-
-    const cookieHeader = req.headers.cookie;
-    const token = cookieHeader?.split(";").
-                    map((cookie)=> cookie.trim()).
-                    find((cookie) => cookie.startsWith('tradeit_session='))?.
-                    slice("tradeit_session=".length)
+    const token = sessionTokenFromCookie(req.headers.cookie);
     if(!token){
         res.status(401).json({
             success:false,
@@ -28,7 +21,7 @@ export const  requireAuth:RequestHandler = async (req,res,next) =>{
     if(!session){
         res.status(401).json({
             success:false,
-            message:"Invalid or expired Session"
+            message:"Authentication required"
         });
         return;
 

@@ -1,9 +1,13 @@
-import type { Request, Response } from "express";
+import type { CookieOptions, Request, Response } from "express";
 import { registerSchema ,loginSchema} from "../schemas/authSchema.js";
 import { registerUser,loginUser } from "../services/authServices.js";
-import { createSession ,revokeSession} from "../services/sessionService.js";
+import { createSession, revokeSession, sessionTokenFromCookie} from "../services/sessionService.js";
 import { DatabaseError } from "pg";
 
+
+function sessionCookieOptions(): CookieOptions {
+  return { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/" };
+}
 
 export async function registerController(req:Request,res:Response){
     const parsed = registerSchema.safeParse(req.body)
@@ -27,11 +31,11 @@ export async function registerController(req:Request,res:Response){
         ) {
           return res.status(409).json({
             success: false,
-            message: "An account with this email already exists"
+            message: "Unable to register with those details."
           });
         }
       
-        console.error("Registration failed:", error);
+        console.error("Registration failed");
       
         return res.status(500).json({
           success: false,
@@ -66,13 +70,7 @@ export async function loginController(
     }
     const { token, expiresAt } = await createSession(user.id);
 
-    res.cookie("tradeit_session", token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-      expires: expiresAt,
-      path: "/"
-    });
+    res.cookie("tradeit_session", token, { ...sessionCookieOptions(), expires: expiresAt });
     return res.status(200).json({
       success: true,
       message: "Credentials verified",
@@ -80,7 +78,7 @@ export async function loginController(
     });
 
   } catch (error) {
-    console.error("Login failed:", error);
+    console.error("Login failed");
 
     return res.status(500).json({
       success: false,
@@ -92,21 +90,9 @@ export async function loginController(
 
 export const logOutController = async(req:Request,res:Response)=>{
   try{
-    const cookieHeader = req.headers.cookie;
-
-    const token = cookieHeader?.split(';').map((cookie) => cookie.trim())
-    .find((cookie) => cookie.startsWith("tradeit_session="))?.slice("tradeit_session=".length)
-
-    if(token){
-      await revokeSession(token);
-    }
-
-    res.clearCookie("tradeit_session" ,{
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-      path: "/"
-    })
+    const token = sessionTokenFromCookie(req.headers.cookie);
+    if (token) await revokeSession(token);
+    res.clearCookie("tradeit_session", sessionCookieOptions());
 
         return res.status(200).json({
       success: true,
@@ -114,7 +100,7 @@ export const logOutController = async(req:Request,res:Response)=>{
     });
 
   }catch(err){
-     console.error("Logout failed:", err);
+     console.error("Logout failed");
 
     return res.status(500).json({
       success: false,

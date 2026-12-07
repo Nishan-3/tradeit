@@ -3,15 +3,15 @@ import { QRCodeCanvas } from "qrcode.react";
 import {
   confirmHandoff, handoffCodePattern, normalizeHandoffCode, PurchaseExchangeError, rotateHandoffChallenge,
 } from "../api/purchaseExchanges";
-import type { HandoffChallenge, PurchaseExchange } from "../api/purchaseExchanges";
+import type { Exchange, HandoffChallenge } from "../api/purchaseExchanges";
 import { HandoffQrScanner } from "./HandoffQrScanner";
 
-const secondaryButton = "cursor-pointer rounded-lg border border-line px-3 py-2 font-semibold text-brand hover:bg-emerald-50 disabled:opacity-60";
-const primaryButton = "cursor-pointer rounded-lg bg-brand px-3 py-2 font-semibold text-white hover:bg-ink disabled:opacity-60";
+const secondaryButton = "cursor-pointer button button-secondary disabled:opacity-60";
+const primaryButton = "cursor-pointer button button-primary hover:bg-ink disabled:opacity-60";
 
 export function PurchaseHandoff({ exchange, onUpdate, onSessionExpired, onRefresh }: {
-  exchange: PurchaseExchange;
-  onUpdate: (exchange: PurchaseExchange) => void;
+  exchange: Exchange;
+  onUpdate: (exchange: Exchange) => void;
   onSessionExpired: () => void;
   onRefresh: () => void;
 }) {
@@ -24,9 +24,11 @@ export function PurchaseHandoff({ exchange, onUpdate, onSessionExpired, onRefres
   const [pending, setPending] = useState<"challenge" | "confirm">();
   const [error, setError] = useState("");
   const [feedback, setFeedback] = useState("");
-  const isBuyer = exchange.role === "buyer";
-  const myConfirmation = isBuyer ? exchange.buyer_confirmed_at : exchange.seller_confirmed_at;
-  const peerConfirmation = isBuyer ? exchange.seller_confirmed_at : exchange.buyer_confirmed_at;
+  const firstParticipant = exchange.role === "buyer" || exchange.role === "proposer";
+  const firstConfirmation = exchange.kind === "trade" ? exchange.proposer_confirmed_at : exchange.buyer_confirmed_at;
+  const secondConfirmation = exchange.kind === "trade" ? exchange.recipient_confirmed_at : exchange.seller_confirmed_at;
+  const myConfirmation = firstParticipant ? firstConfirmation : secondConfirmation;
+  const peerConfirmation = firstParticipant ? secondConfirmation : firstConfirmation;
   const normalizedCode = normalizeHandoffCode(code);
 
   useEffect(() => {
@@ -61,7 +63,7 @@ export function PurchaseHandoff({ exchange, onUpdate, onSessionExpired, onRefres
     setCopyFeedback("");
     setError("");
     try {
-      setChallenge(await rotateHandoffChallenge(exchange.id));
+      setChallenge(await rotateHandoffChallenge(exchange));
     } catch (failure) {
       reportError(failure);
     } finally {
@@ -84,7 +86,7 @@ export function PurchaseHandoff({ exchange, onUpdate, onSessionExpired, onRefres
     setPending("confirm");
     setError("");
     try {
-      const updated = await confirmHandoff(exchange.id, normalizedCode);
+      const updated = await confirmHandoff(exchange, normalizedCode);
       setCode("");
       setReview(false);
       setFeedback("Your handoff confirmation was recorded.");
@@ -136,10 +138,14 @@ export function PurchaseHandoff({ exchange, onUpdate, onSessionExpired, onRefres
         <section className="space-y-3">
           <h3 className="font-bold">Confirm your handoff</h3>
           {review ? (
-            <div className="space-y-3 rounded-lg bg-emerald-50 p-4">
+            <div className="space-y-3 rounded-lg bg-accent p-4">
               <p>
-                {isBuyer ? "Confirm that you received" : "Confirm that you handed over"} “{exchange.listing_title}” in person.
-                The listing will be marked sold once both participants confirm.
+                {exchange.kind === "trade"
+                  ? `Confirm that you handed over “${firstParticipant ? exchange.offered_item.title : exchange.requested_item.title}”
+                    and received “${firstParticipant ? exchange.requested_item.title : exchange.offered_item.title}” in person.
+                    Both items will be marked traded once both participants confirm.`
+                  : `Confirm that you ${firstParticipant ? "received" : "handed over"} “${exchange.listing_title}” in person.
+                    The listing will be marked sold once both participants confirm.`}
               </p>
               <div className="flex flex-wrap gap-2">
                 <button type="button" disabled={Boolean(pending)} onClick={() => void submitConfirmation()} className={primaryButton}>

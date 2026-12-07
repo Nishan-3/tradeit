@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { limitByAccount } from "../middleware/rateLimit.js";
 import {
   createTradeOfferController, decideTradeOfferController, eligibleListingsController,
   tradeOfferDetailsController, tradeOffersController
@@ -11,7 +12,7 @@ router.use((_req, res, next) => {
   next();
 }, requireAuth);
 
-router.post("/", createTradeOfferController);
+router.post("/", limitByAccount("trade-create", 30, 900), createTradeOfferController);
 router.get("/incoming", tradeOffersController("incoming"));
 router.get("/outgoing", tradeOffersController("outgoing"));
 router.get("/eligible-listings", eligibleListingsController);

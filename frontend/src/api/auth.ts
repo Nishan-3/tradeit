@@ -1,3 +1,4 @@
+import { apiRequest } from "./request";
 export interface LoginInput {
   email: string;
   password: string;
@@ -49,7 +50,7 @@ async function postAuth<T extends { success: true }>(
   fallback: string,
   body?: LoginInput | RegisterInput,
 ) {
-  const response = await fetch(`/api/auth/${action}`, {
+  const response = await apiRequest(`/api/auth/${action}`, {
     method: "POST",
     credentials: "include",
     ...(body && {
@@ -80,7 +81,7 @@ export function logoutAccount() {
 }
 
 export async function getSessionUserId(signal?: AbortSignal) {
-  const response = await fetch("/api/auth/me", {
+  const response = await apiRequest("/api/auth/me", {
     credentials: "include",
     cache: "no-store",
     signal,

@@ -1,6 +1,6 @@
-export function OwnListingsFeedback({ message, retry }: { message?: string; retry: () => void }) {
+export function OwnListingsFeedback({ message, retry, loadingMessage = "Loading your listings…" }: { message?: string; retry: () => void; loadingMessage?: string }) {
   return (
-    <div className="rounded-2xl border border-line bg-white px-6 py-10 text-center">
+    <div className="surface px-6 py-10 text-center">
       {message ? (
         <>
           <p role="alert">{message}</p>
@@ -9,7 +9,7 @@ export function OwnListingsFeedback({ message, retry }: { message?: string; retr
           </button>
         </>
       ) : (
-        <p role="status" className="text-muted">Loading your listings…</p>
+        <p role="status" className="text-muted">{loadingMessage}</p>
       )}
     </div>
   );

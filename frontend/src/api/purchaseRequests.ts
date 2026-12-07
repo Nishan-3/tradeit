@@ -1,3 +1,4 @@
+import { apiRequest } from "./request";
 interface PurchaseRequestResponse {
   success: true;
   purchaseRequest: { status: "PENDING" };
@@ -29,7 +30,7 @@ export class PurchaseRequestError extends Error {
 }
 
 export async function createPurchaseRequest(listingId: string, offeredPrice: number) {
-  const response = await fetch("/api/purchase-requests", {
+  const response = await apiRequest("/api/purchase-requests", {
     method: "POST",
     credentials: "include",
     headers: { "Content-Type": "application/json" },
@@ -65,7 +66,7 @@ export interface IncomingOffer {
 export type OfferDecision = "accept" | "reject";
 
 async function requestSellerOffers<T>(path: string, method: "GET" | "PATCH", signal?: AbortSignal) {
-  const response = await fetch(`/api/purchase-requests/${path}`, {
+  const response = await apiRequest(`/api/purchase-requests/${path}`, {
     method,
     credentials: "include",
     signal,

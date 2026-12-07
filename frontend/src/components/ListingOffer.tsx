@@ -49,7 +49,7 @@ function OfferForm({ listingId }: { listingId: string }) {
 
   const priceError = error?.priceError;
   return (
-    <div className="mt-6 rounded-xl border border-line bg-white p-4">
+    <div className="rounded-panel border border-line bg-canvas p-4">
       <p role="status" className={sent ? "font-semibold text-brand" : "sr-only"}>
         {sent ? "Offer sent. It’s pending the seller’s response." : pending ? "Sending your offer…" : ""}
       </p>
@@ -69,13 +69,13 @@ function OfferForm({ listingId }: { listingId: string }) {
                 required
                 aria-invalid={priceError ? true : undefined}
                 aria-describedby={`${priceId}-help`}
-                className="w-full rounded-lg border border-line px-3 py-2.5 aria-invalid:border-red-600"
+                className="field w-full aria-invalid:border-red-600"
               />
               <p id={`${priceId}-help`} className={`text-sm ${priceError ? "text-red-800" : "text-muted"}`}>
                 {priceError ?? "Use up to two decimal places."}
               </p>
               <button type="submit"
-                className="mt-1 w-fit cursor-pointer rounded-lg bg-brand px-4 py-2.5 font-semibold text-white hover:bg-ink disabled:cursor-not-allowed">
+                className="button button-primary mt-1 w-full">
                 {pending ? "Sending offer…" : "Make offer"}
               </button>
             </fieldset>
@@ -100,7 +100,7 @@ export function ListingOffer({ listing }: { listing: ListingDetail }) {
   if (session.status === "signed-out") {
     return (
       <Link to="/login" state={{ returnTo: listingDetailPath(listing.id) }}
-        className="mt-6 inline-block rounded-lg bg-brand px-4 py-2.5 font-semibold text-white hover:bg-ink">
+        className="button button-primary w-full">
         Log in to make an offer
       </Link>
     );

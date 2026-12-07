@@ -35,22 +35,22 @@ export function MyListingsPage() {
   }
 
   return (
-    <main className="mx-auto max-w-6xl px-5 py-8 sm:px-8 sm:py-12">
+    <main id="main-content" tabIndex={-1} className="page-shell">
       <header className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">My listings</h1>
+          <h1 className="page-title">My listings</h1>
           <p className="mt-2 text-muted">Manage your active marketplace listings.</p>
         </div>
-        <Link to={createListingPath} className="rounded-lg bg-brand px-4 py-2.5 font-semibold text-white hover:bg-ink">
+        <Link to={createListingPath} className="button button-primary">
           Create listing
         </Link>
       </header>
-      {feedback && <p role="status" className="mb-5 rounded-lg bg-emerald-100 p-3 text-brand">{feedback}</p>}
-      {error && <p role="alert" className="mb-5 rounded-lg bg-red-50 p-3 text-red-800">{error}</p>}
+      {feedback && <p role="status" className="mb-5 notice-success">{feedback}</p>}
+      {error && <p role="alert" className="mb-5 notice-error">{error}</p>}
       {state.status !== "ready" ? (
         <OwnListingsFeedback message={state.status === "error" ? state.message : undefined} retry={retry} />
       ) : state.listings.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-line bg-white px-6 py-12 text-center">
+        <div className="empty-panel px-6 py-12 text-center">
           <h2 className="text-lg font-bold">No active listings</h2>
           <p className="mt-2 text-muted">Create a listing to offer something for sale or trade.</p>
         </div>

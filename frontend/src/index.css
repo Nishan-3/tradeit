@@ -1,40 +1,86 @@
 @import "tailwindcss";
 
 @theme {
-  --color-ink: #132e29;
-  --color-brand: #176447;
-  --color-muted: #52665f;
-  --color-line: #d7e3dd;
+  --font-sans: Inter, ui-sans-serif, system-ui, sans-serif;
+  --color-canvas: #f7f8f5;
+  --color-surface: #fff;
+  --color-ink: #192722;
+  --color-brand: #195c44;
+  --color-brand-hover: #104532;
+  --color-accent: #e7f0e9;
+  --color-muted: #52635a;
+  --color-line: #dce3dc;
+  --color-control: #82958a;
+  --radius-panel: 1.125rem;
+  --radius-control: .65rem;
+  --shadow-panel: 0 2px 5px rgb(22 40 31 / 4%), 0 10px 24px rgb(22 40 31 / 4%);
+  --shadow-lift: 0 8px 28px rgb(22 40 31 / 11%);
 }
 
 @layer base {
-  body {
-    background: #f4f8f5;
-    color: var(--color-ink);
-    min-width: 0;
-  }
+  body { @apply min-w-0 bg-canvas font-sans text-ink antialiased; }
+  :focus-visible { outline: 2px solid var(--color-brand); outline-offset: 3px; }
+  input, textarea, select { min-width: 0; }
+  button:disabled { cursor: not-allowed; }
+  ::selection { background: #dcebe0; color: var(--color-ink); }
+}
 
-  :focus-visible {
-    outline: 2px solid var(--color-brand);
-    outline-offset: 3px;
-  }
+@layer components {
+  .page-shell { @apply mx-auto w-full max-w-[88rem] px-4 py-7 sm:px-8 sm:py-10 lg:px-10; }
+  .page-narrow { @apply mx-auto w-full max-w-2xl px-4 py-7 sm:px-8 sm:py-10; }
+  .page-title { @apply text-3xl font-bold tracking-tight sm:text-4xl; }
+  .surface { @apply rounded-panel border border-line bg-surface shadow-panel; }
+  .button { @apply inline-flex min-h-11 max-w-full items-center justify-center gap-2 rounded-control px-4 py-2 text-sm font-semibold transition-colors disabled:opacity-50; }
+  .button-primary { @apply bg-brand text-white hover:bg-brand-hover; }
+  .button-secondary { @apply border border-line bg-white text-brand hover:border-control hover:bg-accent; }
+  .button-quiet { @apply text-ink hover:bg-accent; }
+  .button-danger { @apply border border-line bg-white text-red-800 hover:bg-red-50; }
+  .field { @apply min-h-11 rounded-control border border-control bg-white px-3 py-2.5 text-ink placeholder:text-muted aria-invalid:border-red-700; }
+  .status { @apply inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold leading-5; }
+  .status::before { @apply size-1.5 shrink-0 rounded-full bg-current content-['']; }
+  .status-neutral { @apply bg-stone-100 text-stone-700; }
+  .status-success { @apply bg-accent text-brand; }
+  .status-pending { @apply bg-amber-50 text-amber-900; }
+  .status-danger { @apply bg-red-50 text-red-800; }
+  .empty-panel { @apply rounded-panel border border-dashed border-control bg-white px-5 py-9 text-center sm:py-12; }
+  .skeleton { @apply bg-accent motion-safe:animate-pulse; }
+  .notice-success { @apply rounded-control border border-line bg-accent px-4 py-3 text-brand; }
+  .notice-error { @apply rounded-control border border-red-200 bg-red-50 px-4 py-3 text-red-800; }
 }
 
 .marketplace-hero {
-  background-image:
-    radial-gradient(ellipse at 95% 0%, #367859 0%, transparent 60%),
-    radial-gradient(ellipse at 95% 100%, #235c46 0%, transparent 55%);
+  background-color: #e8efe7;
+  isolation: isolate;
+  overflow: hidden;
+  position: relative;
 }
 
-.listing-media {
-  background-color: #e6f1ea;
-  background-image: repeating-linear-gradient(
-    135deg, transparent 0 15px, #daeae0 15px 16px
-  );
+.marketplace-hero::after {
+  background: repeating-radial-gradient(ellipse at center, transparent 0 22px, #3d74572b 23px 24px, transparent 25px 44px);
+  border-radius: 50%;
+  content: "";
+  position: absolute;
+  height: 30rem;
+  width: 32rem;
+  right: -7rem;
+  top: -10rem;
+  transform: rotate(-25deg);
+  z-index: -1;
+  pointer-events: none;
 }
+
+@media (max-width: 639px) {
+  .marketplace-hero::after { opacity: .55; right: -20rem; }
+}
+
+.listing-media { background-color: #eef1eb; }
 
 .listing-type-select {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%2352665f' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-  background-position: right 0.75rem center;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%2352635a' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-position: right .75rem center;
   background-repeat: no-repeat;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }

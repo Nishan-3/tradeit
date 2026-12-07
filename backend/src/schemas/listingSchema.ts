@@ -1,9 +1,9 @@
-import { object, z } from "zod";
+import { z } from "zod";
 
 export const createListingSchema = z.object({
-  title: z.string().trim().min(1).max(150),
-  description: z.string().optional(),
-  price: z.number().nonnegative().nullable().optional(),
+  title: z.string().trim().min(1).max(150).refine((text) => !text.includes("\0")),
+  description: z.string().max(5000).refine((text) => !text.includes("\0")).optional(),
+  price: z.number().min(0).max(9_999_999_999.99).nullable().optional(),
   listing_type: z.enum(["SELL", "TRADE", "BOTH"])
 }).refine(
   (data) => data.listing_type === "TRADE" || data.price != null,
